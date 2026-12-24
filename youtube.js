@@ -20,7 +20,7 @@ const YTM = { Player: class {
     const id = this.id;
     if (!id || this.done || this.busy) return;
     this.busy = true;
-    const r = await desk.ytm('state', { id, volume: this.volume / 100 * duck, fade: localStorage.fade !== 'off' });
+    const r = await desk.ytm('state', { id, volume: this.volume / 100 * duck * talkDuck, fade: localStorage.fade !== 'off' });
     this.busy = false;
     if (id !== this.id || this.gone) return;
     if (r.consent) { this.since = Date.now(); $('by').textContent = 'Accept the cookie question, then close that window.'; return; }

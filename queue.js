@@ -30,7 +30,7 @@ $('p').insertAdjacentHTML('beforeend', '<div id="say" role="status"></div>');
 $('looks').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="fade"> Fade between songs</label>');
 $('fade').checked = localStorage.fade !== 'off';
 $('fade').onchange = e => localStorage.fade = e.target.checked ? 'on' : 'off';
-setInterval(() => { if (!onYT()) desk.music('mix', { on: $('fade').checked, vol: $('vol').value / 100 * duck }); }, 300);
+setInterval(() => { if (!onYT()) desk.music('mix', { on: $('fade').checked, vol: $('vol').value / 100 * duck * talkDuck }); }, 300);
 if (localStorage.volume) $('vol').value = localStorage.volume;
 $('vol').addEventListener('input', () => localStorage.volume = $('vol').value);
 

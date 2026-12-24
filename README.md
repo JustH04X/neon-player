@@ -29,6 +29,10 @@ Open the chart button on the bar (DJ, Stats and Journal live there) and pick **J
 
 The heart button adds the current song to **Hearted songs**, shown on Home and at the top of the Songs tab. Press it again to remove it (an Apple Music song stays in your Apple library).
 
+## Lower music when others talk
+
+Settings, Player, Music. It reads how loud Discord or TeamSpeak is (nothing is recorded), with sliders for how much to lower and how easily it triggers. Their notification sounds can set it off too.
+
 ## Remembered library
 
 Songs, the Newest order, albums and playlists are kept on this PC, so they show straight away. They are checked again in the background, so a change can take one more visit to appear.

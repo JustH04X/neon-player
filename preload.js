@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('desk', {
   startup: on => ipcRenderer.invoke('startup', on),
   listen: what => ipcRenderer.send('listen', what),
   signin: () => ipcRenderer.send('signin'),
+  talk: on => ipcRenderer.send('talk', on),
+  onVoice: fn => ipcRenderer.on('voice', (_, line) => fn(line)),
   reload: () => ipcRenderer.send('reload'),
   dock: () => ipcRenderer.invoke('dock'),
   through: on => ipcRenderer.send('through', on),

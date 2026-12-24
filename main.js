@@ -437,6 +437,22 @@ ipcMain.on('grab', (_, on) => {
 // The visualiser needs a "user gesture" to start listening, so it is started from here
 let hear = { mode: 'music', youtube: false };
 ipcMain.on('listen', (_, what) => { if (!alive()) return; hear = what; win.webContents.executeJavaScript('startListening()', true); });
+// Lower-when-others-talk: a small Windows helper reads Discord's and TeamSpeak's volume meters
+let meter;
+function stopMeter() { if (meter) { const m = meter; meter = null; m.kill(); } }
+ipcMain.on('talk', (_, on) => {
+  stopMeter();
+  if (!on || !alive()) return;
+  const file = path.join(__dirname, 'meter.cs').replace(/'/g, "''");
+  const child = meter = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+    `$ErrorActionPreference = 'Stop'; Add-Type -Path '${file}'; [Meter]::Run(${process.pid})`], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const tell = line => { if (meter === child && alive()) win.webContents.send('voice', line); };
+  let rest = '', problem = '';
+  child.stdout.on('data', data => { const lines = (rest + data).split(/\r?\n/); rest = lines.pop(); if (lines.length) tell(lines[lines.length - 1]); });
+  child.stderr.on('data', data => problem = (problem + data).slice(-2000));
+  child.on('error', e => { console.log('voice', e.message); tell('!Couldn’t start the voice check on this PC.'); });
+  child.on('exit', () => { if (meter !== child) return; console.log('voice', problem); tell('!The voice check stopped. Turn it off and on again.'); meter = null; });
+});
 let signingIn;
 ipcMain.on('signin', async () => {
   if (!alive()) return;
@@ -455,7 +471,8 @@ ipcMain.on('signin', async () => {
 ipcMain.on('through', (_, on) => { if (alive()) win.setIgnoreMouseEvents(on, { forward: true }); });
 // Stop listening before the windows go, and take the tray icon with us
 function leave() {
-  for (const channel of ['away', 'grab', 'listen', 'signin', 'through', 'reload', 'quit', 'restart']) ipcMain.removeAllListeners(channel);
+  stopMeter();
+  for (const channel of ['away', 'grab', 'listen', 'signin', 'talk', 'through', 'reload', 'quit', 'restart']) ipcMain.removeAllListeners(channel);
   globalShortcut.unregisterAll();
   tray?.destroy();
   app.exit();
@@ -502,7 +519,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : name.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

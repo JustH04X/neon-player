@@ -88,7 +88,11 @@ const ICON = {
   star: 'M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.600 3 1.3-6.2L3 9.500l6.3-.7z',
   people: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0M16 4a4 4 0 010 7M18 14a7 7 0 014 7',
   moon: 'M20 14A8 8 0 1110 4a7 7 0 0010 10z',
-  loop: 'M17 2l4 4-4 4M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 01-4 4H3' };
+  loop: 'M17 2l4 4-4 4M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 01-4 4H3',
+  heart: 'M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z',
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5',
+  gift: 'M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10 3 8 3.5 8.500 7 12 7zm0 0s2-4 4-3.500S15.500 7 12 7z' };
 const read = (key, empty) => { try { return JSON.parse(localStorage[key]) || empty; } catch (e) { return empty; } };
 let awards = read('awards', null), marks = read('milestones', []), unlockedBy = read('unlockedBy', {});
 const named = s => s ? `${s.title} – ${s.artist}` : '';
@@ -106,7 +110,20 @@ function totals() {
   let streak = 0;
   // a streak still stands until a whole day is missed
   for (let i = when.days[daysAgo(0)] ? 0 : 1; when.days[daysAgo(i)]; i++) streak++;
-  return { all, songs, artists: Object.values(artists), streak,
+  const day = {}, hour = when.hours, played = Object.keys(when.days);
+  for (const x of all) for (const [d, [, n]] of Object.entries(x.log || {})) if (n) day[d] = (day[d] || 0) + 1;
+  const most = list => list.reduce((n, v) => Math.max(n, v), 0);
+  const on = date => played.some(d => d.endsWith(date)) ? 1 : 0;
+  const hours = (from, to) => { let n = 0; for (let h = from; h < to; h++) n += hour[h] || 0; return n; };
+  // read from storage: the heart list isn't set up yet the first time this runs
+  const hearts = read('hearts', []).length;
+  return { all, songs, artists: Object.values(artists), streak, hearts,
+    days: played.length, longest: most(Object.values(when.days)), busiest: most(Object.values(day)),
+    weekend: played.filter(d => { const [y, m, n] = d.split('-').map(Number); return [0, 6].includes(new Date(y, m - 1, n).getDay()); }).reduce((n, d) => n + when.days[d], 0),
+    morning: hours(5, 8), lunch: hours(12, 14), clock: [...Array(24).keys()].filter(h => hour[h]).length,
+    fan: most(Object.values(artists).map(a => a.plays)), loyal: most(Object.values(artists).map(a => a.secs)),
+    yt: songs.filter(x => x.src === 'youtube').length,
+    xmas: on('-12-25'), newyear: on('-1-1'), spooky: on('-10-31'),
     secs: all.reduce((n, s) => n + s.secs, 0), plays: songs.reduce((n, s) => n + s.plays, 0),
     repeat: songs.reduce((n, s) => Math.max(n, s.plays), 0),
     night: [2, 3, 4].reduce((n, h) => n + (when.hours[h] || 0), 0),
@@ -127,7 +144,40 @@ const AWARDS = [
   ['s7', 'Full week', '7 days in a row', 'flame', 7, t => t.streak],
   ['s30', 'Unstoppable', '30 days in a row', 'flame', 30, t => t.streak],
   ['owl', 'Night owl', '30 minutes between 2 and 5am', 'moon', 1800, t => t.night],
-  ['both', 'Both worlds', 'Play from Apple and YT Music', 'star', 2, t => t.sources]];
+  ['both', 'Both worlds', 'Play from Apple and YT Music', 'star', 2, t => t.sources],
+  ['p100', 'Triple digits', '100 plays', 'note', 100, t => t.plays],
+  ['p1000', 'Four figures', '1,000 plays', 'star', 1000, t => t.plays],
+  ['p5000', 'No skips in life', '5,000 plays', 'star', 5000, t => t.plays],
+  ['h50', 'Two days of noise', 'Listen for 50 hours', 'clock', 180000, t => t.secs],
+  ['h250', 'Permanent soundtrack', 'Listen for 250 hours', 'star', 900000, t => t.secs],
+  ['u100', 'Deep shelves', 'Play 100 different songs', 'note', 100, t => t.songs.length],
+  ['u500', 'Walking jukebox', 'Play 500 different songs', 'star', 500, t => t.songs.length],
+  ['a100', 'Talent scout', 'Play 100 artists', 'people', 100, t => t.artists.length],
+  ['a250', 'Festival line-up', 'Play 250 artists', 'people', 250, t => t.artists.length],
+  ['r25', 'Stuck in your head', 'Play one song 25 times', 'loop', 25, t => t.repeat],
+  ['r50', 'Obsessed', 'Play one song 50 times', 'loop', 50, t => t.repeat],
+  ['r100', 'Send help', 'Play one song 100 times', 'loop', 100, t => t.repeat],
+  ['fan', 'Superfan', '100 plays of one artist', 'people', 100, t => t.fan],
+  ['loyal', 'Ride or die', '10 hours of one artist', 'heart', 36000, t => t.loyal],
+  ['s14', 'Fortnight', '14 days in a row', 'flame', 14, t => t.streak],
+  ['s100', 'Hundred day streak', '100 days in a row', 'flame', 100, t => t.streak],
+  ['s365', 'A year straight', '365 days in a row', 'flame', 365, t => t.streak],
+  ['d30', 'Regular', 'Listen on 30 different days', 'calendar', 30, t => t.days],
+  ['d100', 'Part of the furniture', 'Listen on 100 different days', 'calendar', 100, t => t.days],
+  ['long3', 'Long session', '3 hours in one day', 'clock', 10800, t => t.longest],
+  ['long8', 'All-dayer', '8 hours in one day', 'flame', 28800, t => t.longest],
+  ['mix50', 'Variety pack', '50 different songs in one day', 'note', 50, t => t.busiest],
+  ['early', 'Early bird', '30 minutes between 5 and 8am', 'sun', 1800, t => t.morning],
+  ['lunch', 'Lunch break', '1 hour between 12 and 2pm', 'sun', 3600, t => t.lunch],
+  ['clock', 'Round the clock', 'Listen in all 24 hours of the day', 'clock', 24, t => t.clock],
+  ['weekend', 'Weekend warrior', '10 hours at weekends', 'calendar', 36000, t => t.weekend],
+  ['yt50', 'Tube traveller', '50 different songs from YT Music', 'note', 50, t => t.yt],
+  ['l1', 'First love', 'Heart a song', 'heart', 1, t => t.hearts],
+  ['l25', 'Soft spot', 'Heart 25 songs', 'heart', 25, t => t.hearts],
+  ['l100', 'Big heart', 'Heart 100 songs', 'heart', 100, t => t.hearts],
+  ['xmas', 'Christmas spirit', 'Listen on Christmas Day', 'gift', 1, t => t.xmas],
+  ['nye', 'Fresh start', 'Listen on New Year’s Day', 'gift', 1, t => t.newyear],
+  ['boo', 'Spooky season', 'Listen on Halloween', 'moon', 1, t => t.spooky]];
 const waiting = [];
 function checkAwards() {
   const t = totals(), first = !awards;
@@ -136,11 +186,14 @@ function checkAwards() {
   // the first song is still on record even if it was earned before this update
   if (!unlockedBy.first && t.all.length) unlockedBy.first = named(t.all[0]);
   if (!unlockedBy.r10 && t.repeat >= 10) unlockedBy.r10 = named(t.songs.find(s => s.plays >= 10));
+  // ones added by an update and already met are filled in quietly, not thrown at you all at once
+  const known = read('awardsKnown', ['first', 'p50', 'p500', 'h1', 'h10', 'h100', 'a10', 'a50', 'r10', 's3', 's7', 's30', 'owl', 'both']);
   for (const [id, name, what, icon, target, value] of AWARDS) {
     if (awards[id] || value(t) < target) continue;
     awards[id] = Date.now();
-    if (!first && !unlockedBy[id]) unlockedBy[id] = current;
-    if (!first) waiting.push({ label: 'Achievement unlocked', title: name, sub: story(id, what), icon });
+    if (first || !known.includes(id)) continue;
+    if (!unlockedBy[id]) unlockedBy[id] = current;
+    waiting.push({ label: 'Achievement unlocked', title: name, sub: story(id, what), icon });
   }
   // Milestones: a favourite song's 10th, 25th, 50th and 100th play, every 100 plays, every 10 hours
   const reached = [...t.songs.flatMap(s => [10, 25, 50, 100].filter(n => s.plays >= n)
@@ -153,6 +206,7 @@ function checkAwards() {
     if (!first) waiting.push({ ...m, label: 'Milestone', sub: m.sub === 'All time' && current ? `Reached with ${current}` : m.sub });
   }
   localStorage.awards = JSON.stringify(awards);
+  localStorage.awardsKnown = JSON.stringify(AWARDS.map(a => a[0]));
   localStorage.unlockedBy = JSON.stringify(unlockedBy);
   localStorage.milestones = JSON.stringify(marks);
 }

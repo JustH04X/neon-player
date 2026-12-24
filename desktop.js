@@ -43,7 +43,7 @@ addEventListener('pointerup', () => {
 // Clicks pass through to other apps unless the pointer is over the player
 addEventListener('mousemove', e => {
   if (drag && !drag.sizing) place(drag.id, e.clientX - drag.dx, e.clientY - drag.dy);
-  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
+  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#tour .tcard,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
   if (next !== through) desk.through(through = next);
 });
 $('lock').onclick = () => {
@@ -144,8 +144,35 @@ async function view(label, cmd, arg, onPick) {
     tile(x, () => kind === 'song' ? onPick(x, songs.indexOf(x), songs) : openCollection(x, kind), kind);
   });
 }
-const home = () => view('Your playlists', 'playlists', null);
-const albums = () => view('Your albums', 'albums', null);
+// Playlists and albums fill in as you scroll, rather than all at once
+async function gradual(label, cmd, kind) {
+  const mine = ++request, grid = $('grid');
+  front = false; drawPins();
+  $('head').textContent = 'Loading…'; grid.textContent = ''; grid.classList.remove('recent'); grid.scrollTop = 0;
+  // if the library was already read in the background, there's nothing to wait for
+  const ready = library?.[kind];
+  let found = ready ? [...ready] : [], next = ready ? null : 0, shown = 0, busy = false;
+  const wantsMore = () => (shown < found.length || next !== null) && grid.clientHeight && grid.scrollTop + grid.clientHeight > grid.scrollHeight - 250;
+  const more = async () => {
+    if (busy || mine !== request) return;
+    busy = true;
+    if (shown >= found.length && next !== null) {
+      const r = await desk.music(cmd, { offset: next });
+      if (mine !== request) return;
+      if (r.error) { $('head').textContent = r.error; busy = false; return; }
+      found.push(...r.items); next = r.next ?? null;
+    }
+    for (const x of found.slice(shown, shown + 18)) tile(x, () => openCollection(x, kind), kind);
+    shown = Math.min(found.length, shown + 18);
+    $('head').textContent = found.length ? label : 'Nothing here yet.';
+    busy = false;
+    if (wantsMore()) setTimeout(more, 60);
+  };
+  grid.onscroll = () => { if (mine === request && wantsMore()) more(); };
+  await more();
+}
+const home = () => gradual('Your playlists', 'playlists', 'playlist');
+const albums = () => gradual('Your albums', 'albums', 'album');
 async function openCollection(x, kind) {
   const play = extra => start({ [kind]: x.id, ...extra });
   const loading = view(x.title, 'tracks', { id: x.id, kind }, (s, i) => play({ startWith: i }));

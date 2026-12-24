@@ -24,14 +24,29 @@ function section(title, items, click, more) {
 }
 function showHearted(all) {
   if (!myHearts.length) return;
+  const az = localStorage.heartSort === 'az';
+  // kept newest first; A to Z is by title
   const songs = [...myHearts];
+  if (az) songs.sort((x, y) => x.title.localeCompare(y.title, undefined, { sensitivity: 'base', numeric: true }));
   section('Hearted songs', songs, x => {
     if (x.src === 'youtube') { const from = songs.filter(s => s.src === 'youtube'); return playList(from, from.indexOf(x)); }
     const from = songs.filter(s => s.src !== 'youtube');
     start({ songs: from.map(s => s.id), startWith: from.indexOf(x) });
   }, all);
-  $('grid').prepend($('grid').lastChild);
+  const sec = $('grid').lastChild, sort = document.createElement('div');
+  sort.className = 'sort'; sort.setAttribute('role', 'group'); sort.setAttribute('aria-label', 'Sort hearted songs');
+  for (const [value, label] of [['new', 'Newest'], ['az', 'A–Z']]) {
+    const b = document.createElement('button'), on = az === (value === 'az');
+    b.type = 'button'; b.textContent = label; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on);
+    b.onclick = () => { localStorage.heartSort = value; sec.remove(); showHearted(all); };
+    sort.append(b);
+  }
+  sec.querySelector('h2').after(sort);
+  $('grid').prepend(sec);
 }
+document.head.insertAdjacentHTML('beforeend', `<style>.sort{display:flex;gap:4px;margin:0 8px 0 auto}
+.sort button{font-size:11px;padding:4px 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 45%,transparent)}
+.sort button.on{background:var(--b);color:var(--bg);font-weight:700}</style>`);
 // Each page asks only for what it shows
 async function sectionsPage(wanted, pinsOnTop, extra) {
   const mine = ++request;
@@ -41,7 +56,8 @@ async function sectionsPage(wanted, pinsOnTop, extra) {
     : start({ songs: items.map(s => s.id), startWith: items.indexOf(x) });
   let problem = '';
   for (const [title, cmd, kind, limit] of wanted) {
-    const r = await desk.music(cmd);
+    // Home only shows a few, so it only asks for the first page
+    const r = await desk.music(cmd, limit ? { offset: 0 } : undefined);
     if (mine !== request) return;
     if (r.error) problem = r.error;
     else if (r.items.length) {

@@ -291,6 +291,11 @@ async function page(cmd, arg) {
   // Library ids start with "p." or "l."; anything else is from the Apple Music catalogue
   const base = arg && /^[pl]\./.test(arg.id) ? 'v1/me/library' : 'v1/catalog/{{storefrontId}}';
   const path = cmd === 'tracks' ? `${base}/${arg.kind}s/${arg.id}/tracks` : `v1/me/library/${cmd}`;
+  // one page at a time, so the first covers can show straight away
+  if (typeof arg?.offset === 'number') {
+    const r = await k.api.music(path, { limit: 30, offset: arg.offset });
+    return { items: r.data.data.map(map), next: r.data.next ? arg.offset + r.data.data.length : null };
+  }
   const items = [];
   for (let offset = 0; offset < 1000; offset += 100) {
     const r = await k.api.music(path, { limit: 100, offset });
@@ -420,7 +425,21 @@ ipcMain.on('grab', (_, on) => {
 // The visualiser needs a "user gesture" to start listening, so it is started from here
 let hear = { mode: 'music', youtube: false };
 ipcMain.on('listen', (_, what) => { if (!alive()) return; hear = what; win.webContents.executeJavaScript('startListening()', true); });
-ipcMain.on('signin', () => { if (!alive()) return; win.setAlwaysOnTop(false); apple.show(); });
+let signingIn;
+ipcMain.on('signin', async () => {
+  if (!alive()) return;
+  win.setAlwaysOnTop(false); apple.show();
+  clearInterval(signingIn);
+  const signedIn = () => apple.webContents.executeJavaScript('!!(window.MusicKit && MusicKit.getInstance()?.isAuthorized)').catch(() => false);
+  if (await signedIn()) return;
+  // close Apple's page by itself once they're in
+  signingIn = setInterval(async () => {
+    if (!apple.isVisible()) return clearInterval(signingIn);
+    if (!await signedIn()) return;
+    clearInterval(signingIn);
+    apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); win.webContents.send('action', 'signedin');
+  }, 1500);
+});
 ipcMain.on('through', (_, on) => { if (alive()) win.setIgnoreMouseEvents(on, { forward: true }); });
 // Stop listening before the windows go, and take the tray icon with us
 function leave() {
@@ -471,8 +490,8 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js'].includes(req.url) ? req.url.slice(1) : 'player.html';
-    res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : 'text/html; charset=utf-8');
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : name.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {
     win = new BrowserWindow({ ...screen.getPrimaryDisplay().bounds, transparent: true, frame: false, show: false, icon: path.join(__dirname, 'unts.ico'),

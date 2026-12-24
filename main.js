@@ -46,6 +46,18 @@ ipcMain.handle('lyrics', async (_, song) => {
   } catch (e) { console.log('lyrics', e.message); return { error: 'Couldn’t reach the lyrics service. Press Lyrics to try again.' }; }
 });
 const updates = () => require('./updater')({ appDir: __dirname, dataDir: app.getPath('userData') });
+// For the blurred full screen: keep the player out of screen captures, and say which part of which screen it covers
+ipcMain.handle('backdrop', async (_, on) => {
+  if (!alive()) return {};
+  win.setContentProtection(!!on);
+  if (!on) return {};
+  try {
+    const box = win.getContentBounds(), display = screen.getDisplayMatching(box), d = display.bounds;
+    const found = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
+    const source = found.find(s => s.display_id === String(display.id)) || found[0];
+    return { id: source.id, crop: { x: (box.x - d.x) / d.width, y: (box.y - d.y) / d.height, w: box.width / d.width, h: box.height / d.height } };
+  } catch (e) { win.setContentProtection(false); return { error: e.message }; }
+});
 ipcMain.handle('update-repo', () => updates().defaultRepo());
 ipcMain.handle('update-check', (_, repo) => updates().check(repo));
 ipcMain.handle('update-apply', (_, repo, sha) => updates().apply(repo, sha));
@@ -442,7 +454,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

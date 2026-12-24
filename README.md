@@ -20,3 +20,7 @@ made by h04x <3 with Claude
 ## Journal
 
 Open the chart button on the bar (DJ, Stats and Journal live there) and pick **Journal** for a calendar of what you played. Each day shows the cover of its most-played song. Click a day to see its songs or play them again.
+
+## Hearted songs
+
+The heart button adds the current song to **Hearted songs**, shown on Home and at the top of the Songs tab. Press it again to remove it (an Apple Music song stays in your Apple library).

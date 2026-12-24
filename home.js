@@ -22,6 +22,16 @@ function section(title, items, click, more) {
   b.onclick = () => { add(items.slice(shown, shown += 30)); b.hidden = shown >= items.length; };
   sec.append(b); b.onclick();
 }
+function showHearted(all) {
+  if (!myHearts.length) return;
+  const songs = [...myHearts];
+  section('Hearted songs', songs, x => {
+    if (x.src === 'youtube') { const from = songs.filter(s => s.src === 'youtube'); return playList(from, from.indexOf(x)); }
+    const from = songs.filter(s => s.src !== 'youtube');
+    start({ songs: from.map(s => s.id), startWith: from.indexOf(x) });
+  }, all);
+  $('grid').prepend($('grid').lastChild);
+}
 // Each page asks only for what it shows
 async function sectionsPage(wanted, pinsOnTop, extra) {
   const mine = ++request;
@@ -41,6 +51,9 @@ async function sectionsPage(wanted, pinsOnTop, extra) {
     }
   }
   if (extra) extra();
+  // hearted songs go first: on Home as a row, on the Songs tab in full
+  if (pinsOnTop) showHearted(false);
+  else if (wanted.some(w => w[1] === 'songs')) showHearted(true);
   $('head').textContent = problem || ($('grid').children.length ? '' : 'Nothing here yet.');
 }
 // Home keeps it light: a few playlists and albums. The tabs have the rest.

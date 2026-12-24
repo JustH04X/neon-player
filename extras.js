@@ -651,31 +651,45 @@ const heart = on => {
   $('like').innerHTML = svg('M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z');
   $('like').classList.toggle('on', on);
   $('like').querySelector('path').style.fill = on ? 'currentColor' : 'none';
-  $('like').title = on ? 'Saved' : 'Save this song';
+  $('like').title = on ? 'Remove from hearted songs' : 'Heart this song';
   $('like').setAttribute('aria-label', $('like').title);
 };
 heart(false);
+// Your hearted songs, newest first. Kept here, so it works for Apple Music and YT Music alike.
+let myHearts = [];
+try { myHearts = JSON.parse(localStorage.hearts || 'null') || pins.filter(p => p.type === 'song' && p.src === 'youtube'); } catch (e) {}
+const sameHeart = (h, s) => h.id === s.id || (h.src === s.src && h.title === s.title && h.artist === s.artist);
+const isHearted = s => !!s && myHearts.some(h => sameHeart(h, s));
+function setHeart(s, on) {
+  myHearts = myHearts.filter(h => !sameHeart(h, s));
+  if (on) myHearts.unshift({ id: s.id, title: s.title, artist: s.artist, art: s.art || '', src: s.src, local: s.local });
+  localStorage.hearts = JSON.stringify(myHearts);
+  heart(on);
+}
+const playingSong = async () => onYT() ? list[at] : (await desk.music('now'))?.item;
 $('like').onclick = async () => {
+  const s = await playingSong();
+  if (!s) return say('Play a song first.');
+  const on = !isHearted(s);
+  setHeart(s, on);
   if (onYT()) {
-    const s = list[at];
-    togglePin(s, 'song'); heart(isPinned(s, 'song'));
-    return say(isPinned(s, 'song') ? 'Saved to your pins' : 'Removed from your pins');
+    if (isPinned(s, 'song') !== on) togglePin(s, 'song');
+    return say(on ? 'Added to your hearted songs' : 'Removed from your hearted songs');
   }
-  if ($('like').classList.contains('on')) return say('Already in your library. Remove it in Apple Music.');
+  if (!on) return say('Removed from your hearted songs. It stays in your Apple Music library.');
   const r = await desk.music('love');
-  if (r && r.error) return say(r.error);
-  heart(true); say('Saved to your Apple Music library');
-  loading = null; loadLibrary();
+  if (r && r.error) return say(`Hearted here. ${r.error}`);
+  say('Added to your hearted songs'); loading = null; loadLibrary();
 };
-let hearted = '';
+let hearing_ = '';
 setInterval(async () => {
   const key = `${onYT()}|${$('name').textContent}`;
-  if (key === hearted) return;
-  hearted = key;
-  if (onYT()) return heart(isPinned(list[at], 'song'));
+  if (key === hearing_) return;
+  hearing_ = key;
   heart(false);
-  const r = await desk.music('loved');
-  if (key === hearted) { if (r && !r.error) heart(!!r.loved); else hearted = ''; }
+  const s = await playingSong();
+  if (key !== hearing_) return;
+  if (s) heart(isHearted(s)); else hearing_ = '';
 }, 1500);
 document.head.insertAdjacentHTML('beforeend', '<style>#like{display:grid!important}#p.p{width:700px}@media(max-width:720px){#p.p{width:100%}}#p:not([style*=left]){left:calc(50% - 350px)}</style>');
 

@@ -30,17 +30,28 @@ const setLibrary = open => {
 };
 const libraryKept = () => localStorage.library !== 'shut';
 // opened for a moment when you ask for something that shows up there; your choice stays saved
-function showLibrary() { setLibrary(true); }
+function showLibrary() { $('body').classList.remove('searching'); setLibrary(true); }
+// Search results show under the box while the library itself stays folded
+const searching = () => {
+  const on = !!$('q').value.trim();
+  $('body').classList.toggle('searching', on);
+  if (on) setLibrary(libraryKept());
+};
 $('libtoggle').onclick = () => {
   const open = $('body').classList.contains('shut');
   localStorage.library = open ? 'open' : 'shut'; setLibrary(open);
   if (open && !$('grid').children.length) recent();
 };
-document.querySelector('.find').addEventListener('click', e => { if (e.target.closest('button')) showLibrary(); }, true);
-$('q').addEventListener('input', showLibrary);
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') showLibrary(); });
+// the tabs open the library for a moment; the search box, its history and Apple / YT Music don't
+document.querySelector('.find').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.closest('#past') || b.classList.contains('src')) setTimeout(searching); else showLibrary();
+}, true);
+$('q').addEventListener('input', searching);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') searching(); });
 // next time the player is opened, it's back how you left it
-new MutationObserver(() => { if ($('p').classList.contains('min') || $('p').classList.contains('off')) { shutMore(); setLibrary(libraryKept()); } })
+new MutationObserver(() => { if ($('p').classList.contains('min') || $('p').classList.contains('off')) { shutMore(); setLibrary(libraryKept()); searching(); } })
   .observe($('p'), { attributes: true, attributeFilter: ['class'] });
 setLibrary(libraryKept());
 
@@ -52,4 +63,5 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .more .mi:hover{background:#ffffff17}.more .mi:has(button.on){color:var(--b)}
 #libtoggle{display:flex;justify-content:space-between;align-items:center;width:100%;padding:7px 16px;font-size:12px;font-weight:700;opacity:.75;border-top:1px solid #ffffff1f;border-radius:0}
 #libtoggle:hover{opacity:1}#libtoggle i{font-style:normal;transition:rotate .25s}#body.shut #libtoggle i{rotate:-90deg}
-#body.shut :is(#pinhead,#pins,#head,#grid){display:none!important}</style>`);
+#body.shut:not(.searching) :is(#pinhead,#pins,#head,#grid){display:none!important}
+#body.shut.searching :is(#pinhead,#pins,#libtoggle){display:none!important}</style>`);

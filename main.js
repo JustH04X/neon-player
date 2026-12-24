@@ -61,6 +61,23 @@ ipcMain.handle('backdrop', async (_, on) => {
 ipcMain.handle('update-repo', () => updates().defaultRepo());
 ipcMain.handle('update-check', (_, repo) => updates().check(repo));
 ipcMain.handle('update-apply', (_, repo, sha) => updates().apply(repo, sha));
+// What song a Spotify link points to, read from Spotify's public embed player (no account needed)
+ipcMain.handle('spotify', async (_, link) => {
+  try {
+    let url = new URL(String(link));
+    // short share links forward to the real one
+    if (url.hostname === 'spotify.link') url = new URL((await fetch(url, { signal: AbortSignal.timeout(10000) })).url);
+    const m = url.hostname === 'open.spotify.com' && url.pathname.match(/\/track\/([A-Za-z0-9]{10,30})/);
+    if (!m) return { error: 'That isn’t a link to a single Spotify song.' };
+    const r = await fetch(`https://open.spotify.com/embed/track/${m[1]}`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error(r.status);
+    const data = (await r.text()).match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    const song = JSON.parse(data[1]).props.pageProps.state.data.entity;
+    const title = song.title || song.name, artist = song.artists?.map(a => a.name).join(', ') || song.subtitle;
+    if (!title || !artist) throw new Error('no title');
+    return { title, artist: artist.replace(/\u00a0/g, ' ') };
+  } catch (e) { console.log('spotify', e.message); return { error: 'Couldn’t read that Spotify link.' }; }
+});
 ipcMain.handle('ytplaylist', async (_, id) => {
   try {
     await ytReady();

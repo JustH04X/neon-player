@@ -144,7 +144,7 @@ function choose(name) {
   for (const n of ['apple', 'youtube']) $('src-' + n).classList.toggle('on', n === name);
   $('home').hidden = $('albums').hidden = name === 'youtube';
   if ($('songs')) $('songs').hidden = name === 'youtube';
-  $('q').placeholder = name === 'youtube' ? 'Search YouTube Music or paste a link' : 'Search Apple Music or paste a link';
+  $('q').placeholder = name === 'youtube' ? 'Search YouTube Music or paste a link' : 'Search Apple Music, or paste any link';
 }
 $('src-apple').onclick = () => { choose('apple'); $('q').value.trim() ? appleSearch({ key: 'Enter' }) : recent(); };
 $('src-youtube').onclick = () => { choose('youtube'); $('q').value.trim() ? $('q').onkeydown({ key: 'Enter' }) : recent(); };
@@ -156,9 +156,12 @@ document.head.insertAdjacentHTML('beforeend', '<style>.find #q{flex-basis:100%}<
 
 // Pasted links open the song, album or playlist they point to
 function readLink(text) {
+  const uri = /^spotify:(track):(\w+)$/.exec(text);
+  if (uri) return { source: 'spotify', url: `https://open.spotify.com/${uri[1]}/${uri[2]}` };
   let u;
   try { u = new URL(/^https?:/i.test(text) ? text : 'https://' + text); } catch (e) { return null; }
   const host = u.hostname.replace(/^www\./, ''), parts = u.pathname.split('/').filter(Boolean);
+  if (host === 'open.spotify.com' || host === 'spotify.link') return { source: 'spotify', url: u.href };
   if (host === 'youtu.be' || /(^|\.)youtube\.com$/.test(host)) {
     const id = host === 'youtu.be' ? parts[0] : u.searchParams.get('v') || (/^(shorts|live|embed)$/.test(parts[0]) ? parts[1] : '');
     return { source: 'youtube', id: /^[\w-]{11}$/.test(id || '') ? id : null };
@@ -174,6 +177,7 @@ const typed = $('q').onkeydown;
 $('q').onkeydown = async e => {
   const q = $('q').value.trim(), link = e.key === 'Enter' && !/\s/.test(q) && readLink(q);
   if (!link) return typed(e);
+  if (link.source === 'spotify') return openSpotify(link.url);
   choose(link.source);
   if (!link.id) { request++; $('grid').textContent = ''; $('head').textContent = 'That link doesn’t point to a song, album or playlist I can open.'; return; }
   if (link.source === 'apple') return view('From your link', 'lookup', { kind: link.kind, id: link.id }, (x, i, all) => start({ songs: all.map(s => s.id), startWith: i }));
@@ -183,3 +187,31 @@ $('q').onkeydown = async e => {
   if (mine === request) showList('From your link', [item]);
 };
 choose(tab);
+
+// A Spotify link: the same song on Apple Music, otherwise on YouTube Music
+async function openSpotify(url) {
+  const mine = ++request;
+  const status = text => { $('head').textContent = text; };
+  front = false; drawPins(); $('grid').textContent = ''; status('Reading the Spotify link…');
+  const wanted = await desk.spotify(url);
+  if (mine !== request) return;
+  if (wanted.error) return status(wanted.error);
+  status(`Looking for ${wanted.title} by ${wanted.artist}…`);
+  // the same version, give or take how each service writes "remastered" and "featuring"
+  const plain = s => tidy(String(s).replace(/\s*[-([]\s*(\d{4}\s*)?remaster(ed)?( \d{4})?[)\]]?/i, '').replace(/\s*[([](feat|ft|with)\b[^)\]]*[)\]]/i, ''));
+  const lead = plain(wanted.artist.split(/,| & /)[0]);
+  const exact = x => plain(x.title) === plain(wanted.title) && (plain(x.artist).includes(lead) || lead.includes(plain(x.artist)));
+  const q = `${wanted.title} ${wanted.artist.split(',')[0]}`;
+  const [apple, google] = await Promise.all([desk.music('search', q), desk.youtube(q)]);
+  if (mine !== request) return;
+  const onApple = (apple.items || []).filter(x => !x.kind || x.kind === 'song'), onYouTube = google.items || [];
+  let found = onApple.find(exact), from = 'apple', close = false;
+  if (!found && (found = onYouTube.find(exact))) from = 'youtube';
+  if (!found) { close = true; found = onApple[0] || onYouTube[0]; from = onApple[0] ? 'apple' : 'youtube'; }
+  if (!found) return status(`Couldn’t find ${wanted.title} by ${wanted.artist} on either one.`);
+  const play = () => from === 'apple' ? start({ songs: [found.id] }) : playList([found], 0);
+  choose(from);
+  status(`${close ? 'No exact match, so this is the closest' : 'From your Spotify link'} · ${from === 'apple' ? 'Apple Music' : 'YT Music'}`);
+  tile(found, play, 'song');
+  await play();
+}

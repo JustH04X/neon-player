@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('desk', {
   updateCheck: repo => ipcRenderer.invoke('update-check', repo),
   updateApply: (repo, sha) => ipcRenderer.invoke('update-apply', repo, sha),
   backdrop: on => ipcRenderer.invoke('backdrop', on),
+  spotify: url => ipcRenderer.invoke('spotify', url),
   ytplaylist: id => ipcRenderer.invoke('ytplaylist', id),
   ytradio: id => ipcRenderer.invoke('ytradio', id),
   restart: () => ipcRenderer.send('restart'),

@@ -173,3 +173,15 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .from{position:absolute;left:11px;top:11px;display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;font-size:10px;font-weight:700;color:#fff;background:#000b}
 .from svg{width:11px;height:11px}.from.apple{background:#d92d55}.from.yt{background:#c4171d}</style>`);
 choose(tab);
+
+// Which of these pages you're on, filled in so it's obvious
+const onTab = id => { for (const b of document.querySelectorAll('.find button:not(.src)')) b.classList.toggle('sel', !!id && b.id === id); };
+document.querySelector('.find').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b && !b.closest('#past') && b.id !== 'signin' && b.id !== 'reload') onTab(b.classList.contains('src') ? 'latest' : b.id);
+});
+// searching leaves whichever page you were on
+$('q').addEventListener('input', () => onTab($('q').value.trim() ? '' : 'latest'));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && $('q').value.trim()) onTab(''); });
+onTab('latest');
+document.head.insertAdjacentHTML('beforeend', '<style>.find button.sel:not(.src){background:var(--b)!important;border-color:var(--b)!important;color:var(--bg)!important;font-weight:700}</style>');

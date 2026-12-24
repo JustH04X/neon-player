@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('desk', {
+  music: (cmd, arg) => ipcRenderer.invoke('music', cmd, arg),
+  cursor: () => ipcRenderer.invoke('cursor'),
+  youtube: q => ipcRenderer.invoke('youtube', q),
+  ytm: (cmd, arg) => ipcRenderer.invoke('ytm', cmd, arg),
+  ytlink: id => ipcRenderer.invoke('ytlink', id),
+  grab: on => ipcRenderer.send('grab', on),
+  lyrics: song => ipcRenderer.invoke('lyrics', song),
+  updateRepo: () => ipcRenderer.invoke('update-repo'),
+  updateCheck: repo => ipcRenderer.invoke('update-check', repo),
+  updateApply: (repo, sha) => ipcRenderer.invoke('update-apply', repo, sha),
+  ytplaylist: id => ipcRenderer.invoke('ytplaylist', id),
+  ytradio: id => ipcRenderer.invoke('ytradio', id),
+  restart: () => ipcRenderer.send('restart'),
+  away: on => ipcRenderer.send('away', on),
+  startup: on => ipcRenderer.invoke('startup', on),
+  listen: what => ipcRenderer.send('listen', what),
+  signin: () => ipcRenderer.send('signin'),
+  reload: () => ipcRenderer.send('reload'),
+  dock: () => ipcRenderer.invoke('dock'),
+  through: on => ipcRenderer.send('through', on),
+  quit: () => ipcRenderer.send('quit'),
+  keys: binds => ipcRenderer.invoke('keys', binds),
+  onAction: fn => ipcRenderer.on('action', (_, a) => fn(a))
+});

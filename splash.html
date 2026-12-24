@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Neon Player</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{display:grid;place-items:center;font:700 22px 'Segoe UI',sans-serif;color:#fff;transition:opacity .35s,scale .35s}
+body.bye{opacity:0;scale:.94}
+div{display:grid;justify-items:center;gap:14px;animation:in .5s cubic-bezier(.22,1,.36,1) both}
+img{width:128px;height:128px;animation:pulse 1.4s ease-in-out infinite}
+span{text-shadow:0 0 12px #ff2fb9,0 0 2px #000}
+@keyframes in{from{opacity:0;scale:.85}}
+@keyframes pulse{50%{scale:1.06;filter:drop-shadow(0 0 18px #ff2fb9)}}
+</style><div><img src="unts.png" alt=""><span>Neon Player</span></div>

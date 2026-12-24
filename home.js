@@ -1,0 +1,68 @@
+// Home page: pins on top, then recent plays, playlists, albums and every library song
+function section(title, items, click, more) {
+  const sec = document.createElement('div'), head = document.createElement('div'), row = document.createElement('div');
+  sec.className = 'sec'; head.className = 'sechead'; row.className = more ? 'tiles' : 'tiles row';
+  head.innerHTML = `<h2>${title}</h2>`;
+  if (!more) for (const [sign, step] of [['‹', -1], ['›', 1]]) {
+    const b = document.createElement('button');
+    b.textContent = sign; b.className = 'arrow'; b.setAttribute('aria-label', step < 0 ? 'Scroll back' : 'Scroll forward');
+    b.onclick = () => row.scrollBy({ left: step * row.clientWidth * .8, behavior: 'smooth' });
+    head.append(b);
+  }
+  sec.append(head, row); $('grid').append(sec);
+  const add = list => list.forEach(x => {
+    const kind = x.kind || 'song';
+    tile(x, () => click(x, kind), kind); row.append($('grid').lastChild);
+  });
+  if (!more) return add(items);
+  // Songs come 30 at a time, so a big library doesn't load every cover at once
+  let shown = 0;
+  const b = document.createElement('button');
+  b.className = 'all'; b.textContent = 'Show more songs';
+  b.onclick = () => { add(items.slice(shown, shown += 30)); b.hidden = shown >= items.length; };
+  sec.append(b); b.onclick();
+}
+// Each page asks only for what it shows
+async function sectionsPage(wanted, pinsOnTop, extra) {
+  const mine = ++request;
+  front = pinsOnTop; drawPins();
+  $('grid').textContent = ''; $('grid').classList.remove('recent'); $('head').textContent = 'Loading…';
+  const songsFrom = items => (x, kind) => kind !== 'song' ? openCollection(x, kind)
+    : start({ songs: items.map(s => s.id), startWith: items.indexOf(x) });
+  let problem = '';
+  for (const [title, cmd, kind, limit] of wanted) {
+    const r = await desk.music(cmd);
+    if (mine !== request) return;
+    if (r.error) problem = r.error;
+    else if (r.items.length) {
+      const items = r.items.slice(0, limit).map(x => kind ? { ...x, kind } : x);
+      section(title, items, songsFrom(items), cmd === 'songs');
+    }
+  }
+  if (extra) extra();
+  $('head').textContent = problem || ($('grid').children.length ? '' : 'Nothing here yet.');
+}
+// Home keeps it light: a few playlists and albums. The tabs have the rest.
+const homePage = () => sectionsPage([['Your playlists', 'playlists', 'playlist', 8], ['Your albums', 'albums', 'album', 8]], true);
+const recentPage = () => sectionsPage([['Recently played', 'recent']], false, () => {
+  if (ytHistory.length) section('Recently played on YT Music', ytHistory, x => playList(ytHistory, ytHistory.indexOf(x)));
+});
+const songsPage = () => sectionsPage([['Your songs', 'songs']], false);
+recent = homePage;
+$('latest').textContent = 'Home';
+$('latest').insertAdjacentHTML('afterend', '<button id="played">Recent</button>');
+$('albums').insertAdjacentHTML('afterend', '<button id="songs">Songs</button>');
+$('played').onclick = recentPage; $('songs').onclick = songsPage;
+$('home').textContent = 'Playlists'; $('albums').textContent = 'Albums';
+document.head.insertAdjacentHTML('beforeend', `<style>
+#played,#songs{border:1px solid color-mix(in srgb,var(--a) 45%,transparent);border-radius:20px;padding:6px 14px}
+#songs[hidden]{display:none}
+#grid:has(.sec){display:block;max-height:42vh}
+.sechead{display:flex;align-items:center;gap:4px}.sechead h2{flex:1;margin:10px 6px 6px}
+.arrow{font-size:18px;line-height:1;width:28px;height:28px;border-radius:50%;padding:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px}
+.tiles.row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:105px;overflow:auto hidden;scrollbar-width:none}
+.sec .all{display:block;margin:10px auto}.sec .all[hidden]{display:none}
+.from{position:absolute;left:11px;top:11px;display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:10px;font-size:10px;font-weight:700;color:#fff;background:#000b}
+.from svg{width:11px;height:11px}.from.apple{background:#d92d55}.from.yt{background:#c4171d}</style>`);
+choose(tab);

@@ -1,1 +1,18 @@
-# neon-player
+# Neon Player
+
+An in-game music player for Windows: Apple Music and YouTube Music, with a smart DJ, lyrics and a full-screen mood view.
+
+## Setting it up
+1. Install [Node.js](https://nodejs.org) (LTS), [Python](https://www.python.org/downloads/) and [Git](https://git-scm.com/download/win).
+2. For full Apple Music songs, make a free castLabs account in Command Prompt:
+       py -m pip install --upgrade castlabs-evs
+       py -m castlabs_evs.account signup
+3. Download this repository (Code > Download ZIP), unzip it and double-click `run.bat`.
+4. In settings, press **Sign in** and log in with your own Apple Music account.
+
+`make-exe.bat` adds a desktop shortcut.
+
+## Updating
+Settings > More > Updates from GitHub > **Check for updates**.
+
+made by h04x <3 with Claude

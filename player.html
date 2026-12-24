@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Neon Player</title>
+<meta name="claude:search" content="A floating music player with a mini bar, a searchable library grid and liked songs. Add your own audio files or play the built-in synth loops. Dark plum glass look, like an in-game overlay music widget.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:dark}*{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 0 100%,#6b3f86,#241329 55%,#160d1c);color:#f4eef8;font:14px Figtree,system-ui,sans-serif;padding:16px}
+.p{max-width:620px;margin:0 auto;background:#21171fee;border:1px solid #ffffff2b;border-radius:22px;overflow:hidden;box-shadow:0 20px 50px #0008}
+.bar,.seek,.find{display:flex;align-items:center;gap:8px;padding:10px 14px}
+.art{width:44px;height:44px;border-radius:50%;flex:none}
+.playing{animation:s 6s linear infinite}@keyframes s{to{rotate:360deg}}@media(prefers-reduced-motion:reduce){.playing{animation:none}}
+.t{flex:1;min-width:0}.t b,.t span,.c b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{opacity:.65;font-size:12px}
+button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px;border-radius:8px}button:hover{background:#ffffff18}.on{color:#c79bff}
+#play{font-size:20px;width:36px}
+input[type=range]{accent-color:#c79bff;flex:1;min-width:0}
+.find{border-block:1px solid #ffffff1c}#q{flex:1;min-width:0;background:none;border:0;color:inherit;font:600 18px Figtree,sans-serif;padding:6px}
+h2{font-size:15px;margin:14px 16px 8px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px;padding:0 10px 16px;max-height:52vh;overflow:auto}
+.c{text-align:center;padding:7px;min-width:0}.c.cur{background:#c79bff30}.c i{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;font:700 34px Figtree;font-style:normal;margin-bottom:6px}
+#body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .32s cubic-bezier(.4,0,.2,1),opacity .28s,visibility .32s}#body>div{overflow:hidden;min-height:0}.min #body{grid-template-rows:0fr;opacity:0;visibility:hidden}
+.p,#toast{position:relative}.ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;margin:0}.ring rect{x:1px;y:1px;width:calc(100% - 2px);height:calc(100% - 2px);rx:21px;fill:none;stroke:#ead3c8;stroke-width:1.5px;stroke-dasharray:1;stroke-dashoffset:0;opacity:.3;transition:stroke-dashoffset .6s cubic-bezier(.65,0,.35,1),opacity .3s .6s}
+.p{transition:background-color .3s .45s,border-color .3s,box-shadow .3s .45s,visibility 0s}.p>:not(.ring){transition:opacity .3s .5s,grid-template-rows .32s cubic-bezier(.4,0,.2,1)}
+.p.off{visibility:hidden;background-color:transparent;border-color:transparent;box-shadow:none;transition:background-color .25s,border-color .25s,box-shadow .25s,visibility 0s .9s}.p.off>:not(.ring){opacity:0;transition:opacity .22s}.p.off .ring rect{stroke-dashoffset:1;opacity:1;transition:stroke-dashoffset .6s .25s cubic-bezier(.65,0,.35,1),opacity .2s}
+#toast{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;width:260px;padding:10px 14px;text-align:left;background:transparent;border:0;border-radius:21px;visibility:hidden;transition:background-color .3s .3s,visibility 0s .85s}#toast{position:fixed}#toast>:not(.ring){opacity:0;transition:opacity .2s}#toast .ring rect{stroke-dashoffset:1;opacity:1;transition:stroke-dashoffset .6s .2s cubic-bezier(.65,0,.35,1)}#toast.show{visibility:visible;background-color:#2b1c2cf2;transition:background-color .35s .45s}#toast.show>.art{opacity:1;transition:opacity .3s .55s}#toast.show>.t{opacity:1;transition:opacity .35s .75s}#toast.show .ring rect{stroke-dashoffset:0;transition:stroke-dashoffset .65s cubic-bezier(.65,0,.35,1)}
+#back{position:fixed;left:50%;translate:-50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));opacity:.7}#back[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.p,.p>*,#body,#toast,#toast>*,.ring rect{transition:none!important}}.empty{grid-column:1/-1;opacity:.7;padding:10px}
+body{background:linear-gradient(170deg,#1b0b3a,#5a1a78 55%,#c2378f)}
+.p{background-color:#2a0f52b8;border-color:#ff7ae033;box-shadow:inset 60px 50px 90px -50px #ff2fb977,inset -60px -50px 90px -50px #22e6ff66,0 0 28px #b04cff55}
+#toast.show{background-color:#2a0f52d9;box-shadow:inset 40px 30px 60px -35px #ff2fb988,inset -40px -30px 60px -35px #22e6ff77}
+.ring rect{stroke:#ff6ad5;opacity:.75;filter:drop-shadow(0 0 4px #ff2fb9)}#toast .ring rect{stroke:#5cf2ff;filter:drop-shadow(0 0 4px #22e6ff)}
+.on{color:#5cf2ff}input[type=range]{accent-color:#ff4fd8}#play{color:#5cf2ff;text-shadow:0 0 10px #22e6ff}.find{border-color:#ff7ae040}.c.cur{background:#ff4fd833}button:hover{background:#ff4fd82e}button:focus-visible,input:focus-visible{outline:2px solid #5cf2ff}
+</style></head><body>
+<main class="p" id="p"><svg class="ring" aria-hidden="true"><rect pathLength="1"/></svg>
+<div class="bar"><div class="art" id="art"></div><div class="t"><b id="name"></b><span id="by"></span></div>
+<button id="shuf" aria-label="Shuffle">⇄</button><button id="prev" aria-label="Previous">⏮︎</button><button id="play" aria-label="Play">▶︎</button><button id="next" aria-label="Next">⏭︎</button><button id="rep" aria-label="Repeat one">↻</button><button id="like" aria-label="Like">♡</button><button id="fold" aria-label="Show or hide library">▴</button><button id="hide" aria-label="Hide player (M)">✕</button></div>
+<div class="seek"><span id="now">0:00</span><input type="range" id="pos" value="0" max="1000" aria-label="Position"><span id="dur">0:00</span><span>🔈</span><input type="range" id="vol" max="100" value="70" style="max-width:80px" aria-label="Volume"></div>
+<div id="body"><div><div class="find"><input id="q" placeholder="Search your songs" aria-label="Search your songs"><button id="add">＋ Add songs</button><input type="file" id="file" accept="audio/*" multiple hidden></div>
+<h2 id="head">Your library</h2><div id="grid"></div></div></div>
+</main>
+<button id="toast"><svg class="ring" aria-hidden="true"><rect pathLength="1"/></svg><div class="art" id="tart"></div><div class="t"><b id="tname"></b><span id="tby"></span></div></button><button id="back" hidden>Press M or tap to show the player</button>
+<script>
+const $=id=>document.getElementById(id),a=new Audio();
+let liked=new Set();try{liked=new Set(JSON.parse(localStorage.liked||'[]'))}catch(e){}
+function loop(bpm,root){const r=22050,b=60/bpm,n=Math.round(r*b*32),v=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,r,true);v.setUint32(28,r*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+for(let i=0;i<n;i++){const t=i/r,k=t%b,h=(t+b/2)%b,note=root*[1,1,1.189,.891][Math.floor(t/b/8)%4];
+let s=.6*Math.sin(2*Math.PI*(50*k+4*(1-Math.exp(-k*25))))*Math.exp(-k*9)+.12*(Math.random()*2-1)*Math.exp(-h*45)+.22*Math.sin(2*Math.PI*note*t+Math.sin(4*Math.PI*note*t))*Math.min(1,k*6);
+v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32000,true)}
+return URL.createObjectURL(new Blob([v],{type:'audio/wav'}))}
+const songs=[['Neon loop',128,55],['Back room',122,49],['Door’s locked',136,65.4],['Peephole',118,43.7]].map(([name,bpm,f])=>({name,by:'Built-in loop',bpm,f}));
+let cur=0,shuf=false,rep=false,onlyLiked=false;
+const col=i=>`linear-gradient(135deg,hsl(${(i*67+265)%360} 75% 55%),hsl(${(i*67+330)%360} 80% 28%))`;
+const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+function load(i,go){cur=i;const s=songs[i];s.url=s.url||loop(s.bpm,s.f);a.src=s.url;if(go)a.play().catch(()=>{});$('name').textContent=s.name;$('by').textContent=s.by;$('art').style.background=`radial-gradient(circle,#21171f 14%,#0000 16%),${col(i)}`;draw();$('tname').textContent=s.name;$('tby').textContent=s.by;$('tart').style.background=col(i);if($('p').classList.contains('off'))toast()}
+function card(label,bg,mark,fn,active){const b=document.createElement('button');b.className='c'+(active?' cur':'');const i=document.createElement('i'),t=document.createElement('b');i.style.background=bg;i.textContent=mark;t.textContent=label;b.append(i,t);b.onclick=fn;$('grid').append(b)}
+function draw(){const q=$('q').value.toLowerCase();$('grid').textContent='';$('head').textContent=onlyLiked?'Liked songs':'Your library';
+card(onlyLiked?'All songs':'Liked songs','linear-gradient(135deg,#5138e0,#bfe6e4)',onlyLiked?'←':'♥',()=>{onlyLiked=!onlyLiked;draw()});
+let n=0;songs.forEach((s,i)=>{if(s.name.toLowerCase().includes(q)&&(!onlyLiked||liked.has(s.name))){n++;card(s.name,col(i),[...s.name][0],()=>load(i,true),i===cur)}});
+if(!n){const e=document.createElement('div');e.className='empty';e.textContent=q?'No songs match that search.':'Tap ♡ on a song to add it here.';$('grid').append(e)}
+const l=liked.has(songs[cur].name);$('like').textContent=l?'♥':'♡';$('like').classList.toggle('on',l)}
+function step(d){let i=(cur+d+songs.length)%songs.length;if(shuf&&songs.length>1)i=(cur+1+Math.floor(Math.random()*(songs.length-1)))%songs.length;load(i,true)}
+$('play').onclick=()=>a.paused?a.play():a.pause();
+a.onplay=a.onpause=()=>{$('play').textContent=a.paused?'▶︎':'⏸︎';$('play').setAttribute('aria-label',a.paused?'Play':'Pause');$('art').classList.toggle('playing',!a.paused)};
+a.onended=()=>rep?a.play():step(1);
+a.ontimeupdate=a.onloadedmetadata=()=>{$('now').textContent=fmt(a.currentTime);$('dur').textContent=fmt(a.duration);$('pos').value=a.currentTime/a.duration*1000||0};
+$('pos').oninput=e=>{if(a.duration)a.currentTime=e.target.value/1000*a.duration};
+a.volume=.7;$('vol').oninput=e=>a.volume=e.target.value/100;
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('shuf').onclick=()=>$('shuf').classList.toggle('on',shuf=!shuf);$('rep').onclick=()=>$('rep').classList.toggle('on',rep=!rep);
+$('like').onclick=()=>{const n=songs[cur].name;liked.has(n)?liked.delete(n):liked.add(n);try{localStorage.liked=JSON.stringify([...liked])}catch(e){}draw()};
+$('fold').onclick=()=>$('fold').textContent=$('p').classList.toggle('min')?'▾':'▴';
+$('q').oninput=draw;$('add').onclick=()=>$('file').click();
+$('file').onchange=e=>{const first=songs.length;for(const f of e.target.files)songs.push({name:f.name.replace(/\.[^.]+$/,''),by:'Your file',url:URL.createObjectURL(f)});if(songs.length>first)load(first,true)};
+let tt;function toast(){$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),3500)}
+let want=true,h1,h2;function show(v){want=v;clearTimeout(h1);clearTimeout(h2);$('back').hidden=v;if(v){clearTimeout(tt);$('toast').classList.remove('show');$('p').classList.remove('off');return}const wait=$('p').classList.contains('min')?0:320;mini(true);h1=setTimeout(()=>$('p').classList.add('off'),wait);h2=setTimeout(toast,wait+900)}
+const hidden=()=>!want,mini=v=>{$('p').classList.toggle('min',v)};
+$('fold').onclick=()=>mini(!$('p').classList.contains('min'));
+$('hide').onclick=()=>show(false);$('back').onclick=$('toast').onclick=()=>show(true);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target.id==='q')return;const k=e.key.toLowerCase();
+if(k==='m'){if(hidden()){mini(true);show(true)}else show(false)}else if(k==='l'){show(true);mini(!$('p').classList.contains('min'))}});
+load(0);mini(true);
+</script><script src="desktop.js"></script><script src="ui.js"></script><script src="youtube.js"></script><script src="home.js"></script><script src="queue.js"></script><script src="extras.js"></script><script src="menu.js"></script><script src="dj.js"></script><script src="lyrics.js"></script><script src="full.js"></script><script src="settings.js"></script></body></html>

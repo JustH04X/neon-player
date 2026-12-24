@@ -48,12 +48,36 @@ function sortButtons(sec, name, az, pick) {
   }
   sec.querySelector('h2').after(sort);
 }
+// Your library is remembered on this PC, so it shows at once and is checked again quietly
+const shelf = new Promise(done => {
+  try {
+    const open = indexedDB.open('library', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kept');
+    open.onsuccess = () => done(open.result); open.onerror = () => done(null);
+  } catch (e) { done(null); }
+});
+const onShelf = async (mode, act) => {
+  const db = await shelf;
+  if (!db) return;
+  return new Promise(done => {
+    try { const r = act(db.transaction('kept', mode).objectStore('kept')); r.onsuccess = () => done(r.result); r.onerror = () => done(); }
+    catch (e) { done(); }
+  });
+};
+const kept = name => onShelf('readonly', s => s.get(name));
+const keep = (name, value) => onShelf('readwrite', s => s.put(value, name));
+const checked = {};
+// looks again in the background, no more than every five minutes
+function recheck(name, fetch) {
+  if (Date.now() - (checked[name] || 0) < 300000) return;
+  checked[name] = Date.now();
+  fetch().then(r => { if (r?.items) keep(name, r.items); else checked[name] = 0; }).catch(() => checked[name] = 0);
+}
 // Your whole library. Apple hands it over A to Z; the dates are only fetched if you ask for Newest.
 async function newestFirst(byName) {
   // the list stops at 1000 songs, and the newest could be past that
-  const every = byName.length >= 1000 ? await desk.music('songs', { all: true }) : { items: byName };
+  const [every, r] = await Promise.all([byName.length >= 1000 ? desk.music('songs', { all: true }) : { items: byName }, desk.music('albumdates')]);
   if (every.error) return every;
-  const r = await desk.music('albumdates');
   if (r.error) return r;
   const dates = new Map();
   // by album and artist, or by album alone for compilations
@@ -65,10 +89,15 @@ async function newestFirst(byName) {
 async function showSongs(byName, old) {
   const mine = request;
   let az = localStorage.songSort !== 'new', songs = byName, problem = '';
-  if (!az) {
+  const known = az ? null : await kept('newest');
+  if (mine !== request) return;
+  if (known) { songs = known; recheck('newest', () => newestFirst(byName)); }
+  else if (!az) {
     const label = old?.querySelector('.sort button'), head = $('head').textContent;
     if (label) { label.textContent = 'Loading…'; label.disabled = true; } else $('head').textContent = 'Sorting by newest…';
     const r = await newestFirst(byName).catch(e => ({ error: e.message }));
+    // worth keeping even if you've moved to another page meanwhile
+    if (r.items) { keep('newest', r.items); checked.newest = Date.now(); }
     if (mine !== request) return;
     $('head').textContent = head === 'Loading…' ? '' : head;
     if (r.items) songs = r.items;
@@ -101,7 +130,10 @@ async function sectionsPage(wanted, pinsOnTop, extra) {
   let problem = '';
   for (const [title, cmd, kind, limit] of wanted) {
     // Home only shows a few, so it only asks for the first page
-    const r = await desk.music(cmd, limit ? { offset: 0 } : undefined);
+    const saved = cmd === 'songs' ? await kept('songs') : null;
+    if (saved) recheck('songs', () => desk.music('songs'));
+    const r = saved ? { items: saved } : await desk.music(cmd, limit ? { offset: 0 } : undefined);
+    if (cmd === 'songs' && !saved && r.items) { keep('songs', r.items); checked.songs = Date.now(); }
     if (mine !== request) return;
     if (r.error) problem = r.error;
     else if (r.items.length) {

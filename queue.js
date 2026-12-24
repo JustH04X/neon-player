@@ -156,10 +156,11 @@ let library = null, loading = null;
 function loadLibrary() {
   return loading || (loading = (async () => {
     const playlists = await desk.music('playlists'), albums = await desk.music('albums');
-    if (!playlists.error && !albums.error) library = { playlist: playlists.items, album: albums.items };
+    if (!playlists.error && !albums.error) { library = { playlist: playlists.items, album: albums.items }; keep('library', library); }
     loading = null;
   })());
 }
+kept('library').then(saved => { library = library || saved || null; });
 setTimeout(loadLibrary, 8000);
 setInterval(loadLibrary, 600000);
 // Repeated searches come straight from memory

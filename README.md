@@ -16,3 +16,7 @@ An in-game music player for Windows: Apple Music and YouTube Music, with a smart
 Settings > More > Updates from GitHub > **Check for updates**.
 
 made by h04x <3 with Claude
+
+## Journal
+
+Open the chart button on the bar (DJ, Stats and Journal live there) and pick **Journal** for a calendar of what you played. Each day shows the cover of its most-played song. Click a day to see its songs or play them again.

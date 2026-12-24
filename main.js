@@ -471,7 +471,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

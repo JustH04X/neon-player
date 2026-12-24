@@ -49,7 +49,8 @@ function openFull() {
     full.animate([{ opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1 }], { duration: 550, easing: ease });
     arrive(part('.fbar'), 40, 700); arrive(part('.top'), -30, 700);
   } document.body.classList.add('full');
-  through = true; desk.through(true);
+  if (localStorage.blur !== 'off' && !document.body.classList.contains('game')) { grabbed = true; through = false; desk.grab(true); }
+  else { through = true; desk.through(true); }
   const moodRow = part('.fmoods');
   moodRow.textContent = '';
   for (const m of moods.filter(m => m.seeds.length)) moodRow.append(button('', m.name, () => { dj?.mood === m ? stopDJ() : startMood(m); }));
@@ -64,6 +65,7 @@ function closeFull() {
     const out = full.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 1.05 }], { duration: 400, easing: 'ease-in', fill: 'forwards' });
     out.onfinish = () => { full.hidden = true; out.cancel(); full.style.pointerEvents = ''; };
   }
+  if (grabbed) { grabbed = false; desk.grab(false); }
   through = true; desk.through(true);
 }
 const leaveFull = () => { const back = fs?.from; closeFull(); if (back) show(true); };

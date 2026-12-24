@@ -43,7 +43,7 @@ addEventListener('pointerup', () => {
 // Clicks pass through to other apps unless the pointer is over the player
 addEventListener('mousemove', e => {
   if (drag && !drag.sizing) place(drag.id, e.clientX - drag.dx, e.clientY - drag.dy);
-  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#full button,#full .fbar,#full .fnext');
+  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
   if (next !== through) desk.through(through = next);
 });
 $('lock').onclick = () => {

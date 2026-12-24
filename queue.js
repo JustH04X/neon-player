@@ -146,7 +146,7 @@ show = v => { if (!v) dropMouse(); showOrHide(v); };
 desk.onAction(a => { if (a === 'show' || a === 'search') grabMouse(); });
 // Click anywhere outside the player, or press Escape, to get straight back to the game
 addEventListener('pointerdown', e => { if (grabbed && !unlocked && !e.target.closest('#p,#toast,#full')) show(false); });
-addEventListener('keydown', e => { if (grabbed && e.key === 'Escape') show(false); }, true);
+addEventListener('keydown', e => { if (grabbed && e.key === 'Escape' && $('full')?.hidden !== false) show(false); }, true);
 addEventListener('blur', () => { if (grabbed) { grabbed = false; through = true; desk.grab(false); } });
 
 // Apple search also looks through your own saved playlists and albums, shown first

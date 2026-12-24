@@ -90,13 +90,16 @@ async function follow() {
 }
 setInterval(follow, 300);
 
-$('djbtn').insertAdjacentHTML('afterend', '<button id="lyricsbtn">Lyrics</button>');
-$('lyricsbtn').onclick = () => { $('settings').hidden = true; showLyrics(); };
+// on the main bar, so it's there without opening search. Pressing it again closes the lyrics.
+$('fold').insertAdjacentHTML('beforebegin', `<button id="lyricsbtn" aria-label="Lyrics" title="Lyrics">${svg('M4 4h16v12H9l-5 4zM8 8h8M8 12h5')}</button>`);
+$('lyricsbtn').onclick = () => {
+  if ($('settings').hidden && !$('p').classList.contains('min') && $('grid').querySelector('.lyr')) return mini(true);
+  showLyrics();
+};
 ACTIONS.lyrics = 'Lyrics'; binds.lyrics = binds.lyrics || ''; drawKeys(); apply();
 desk.onAction(a => { if (a === 'lyrics') { if (!want) show(true); showLyrics(); } });
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-#lyricsbtn{border:1px solid color-mix(in srgb,var(--a) 45%,transparent);border-radius:20px;padding:6px 14px}
 .lyr{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;padding:0 6px;min-height:45vh}
 .lhead b{display:block;font-size:15px}.lhead .hint{margin-top:2px}
 .lbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;opacity:.75}

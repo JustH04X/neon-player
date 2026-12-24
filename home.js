@@ -49,16 +49,30 @@ function sortButtons(sec, name, az, pick) {
   sec.querySelector('h2').after(sort);
 }
 // Your whole library. Apple hands it over A to Z; the dates are only fetched if you ask for Newest.
+async function newestFirst(byName) {
+  // the list stops at 1000 songs, and the newest could be past that
+  const every = byName.length >= 1000 ? await desk.music('songs', { all: true }) : { items: byName };
+  if (every.error) return every;
+  const r = await desk.music('albumdates');
+  if (r.error) return r;
+  const dates = new Map();
+  // by album and artist, or by album alone for compilations
+  for (const a of r.items) for (const key of [`${a.album}|${a.artist}`, a.album]) if (a.added > (dates.get(key) || '')) dates.set(key, a.added);
+  const added = s => dates.get(`${s.album}|${s.artist}`) || dates.get(s.album) || '';
+  if (!every.items.some(added)) return { error: 'Apple didn’t say when these were added' };
+  return { items: [...every.items].sort((x, y) => added(y).localeCompare(added(x))) };
+}
 async function showSongs(byName, old) {
   const mine = request;
-  let az = localStorage.songSort !== 'new', songs = byName;
+  let az = localStorage.songSort !== 'new', songs = byName, problem = '';
   if (!az) {
-    $('head').textContent = 'Sorting by newest…';
-    const r = await desk.music('songs', { dates: true });
+    const label = old?.querySelector('.sort button'), head = $('head').textContent;
+    if (label) { label.textContent = 'Loading…'; label.disabled = true; } else $('head').textContent = 'Sorting by newest…';
+    const r = await newestFirst(byName).catch(e => ({ error: e.message }));
     if (mine !== request) return;
-    $('head').textContent = '';
-    if (r.items?.some(s => s.added)) songs = [...r.items].sort((x, y) => (y.added || '').localeCompare(x.added || ''));
-    else { say(r.error || 'Apple didn’t say when these were added.'); az = true; }
+    $('head').textContent = head === 'Loading…' ? '' : head;
+    if (r.items) songs = r.items;
+    else { problem = r.error; az = true; }
   }
   // a few hundred around the one you picked: a queue of thousands is too much for Apple's player
   section('Your songs', songs, x => {
@@ -67,10 +81,15 @@ async function showSongs(byName, old) {
   }, true);
   const sec = $('grid').lastChild;
   sortButtons(sec, 'Sort your songs', az, value => { localStorage.songSort = value; showSongs(byName, sec); });
+  if (problem) {
+    const note = document.createElement('small');
+    note.className = 'sortnote'; note.textContent = problem; sec.querySelector('.sechead').after(note);
+  }
   if (old) old.replaceWith(sec);
 }
 document.head.insertAdjacentHTML('beforeend', `<style>.sort{display:flex;gap:4px;margin:0 8px 0 auto}
 .sort button{font-size:11px;padding:4px 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 45%,transparent)}
+.sortnote{display:block;margin:0 0 6px;font-size:12px;color:var(--b)}
 .sort button.on{background:var(--b);color:var(--bg);font-weight:700}</style>`);
 // Each page asks only for what it shows
 async function sectionsPage(wanted, pinsOnTop, extra) {

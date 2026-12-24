@@ -141,7 +141,7 @@ async function page(cmd, arg) {
   const map = x => ({ id: x.id,
     // A library song with no Apple Music catalogue id is one you added yourself
     local: x.type === 'library-songs' && !x.attributes.playParams?.catalogId, title: x.attributes.name, artist: x.attributes.artistName || '',
-    art: x.attributes.artwork?.url.replace('{w}', 120).replace('{h}', 120) || '' });
+    art: x.attributes.artwork?.url.replace('{w}', 120).replace('{h}', 120) || '', album: x.attributes.albumName });
   if (cmd === 'append') { try { await k.playLater({ songs: arg }); return {}; } catch (e) { return { error: e.message }; } }
   if (cmd === 'makelist') {
     try {
@@ -292,14 +292,16 @@ async function page(cmd, arg) {
   const base = arg && /^[pl]\./.test(arg.id) ? 'v1/me/library' : 'v1/catalog/{{storefrontId}}';
   const path = cmd === 'tracks' ? `${base}/${arg.kind}s/${arg.id}/tracks` : `v1/me/library/${cmd}`;
   // Songs carry no date of their own, so "Newest" goes by when each one's album was added
-  if (cmd === 'songs' && arg?.dates) {
-    const songs = [];
-    for (let offset = 0; offset < 5000; offset += 100) {
-      const r = await k.api.music(path, { limit: 100, offset, include: 'albums' });
-      songs.push(...r.data.data.map(x => ({ ...map(x), added: x.relationships?.albums?.data?.[0]?.attributes?.dateAdded || '' })));
-      if (!r.data.next) break;
-    }
-    return { items: songs };
+  if (cmd === 'albumdates') {
+    const items = [];
+    try {
+      for (let offset = 0; offset < 5000; offset += 100) {
+        const r = await k.api.music('v1/me/library/albums', { limit: 100, offset });
+        items.push(...r.data.data.map(x => ({ album: x.attributes.name, artist: x.attributes.artistName || '', added: x.attributes.dateAdded || '' })));
+        if (!r.data.next) break;
+      }
+    } catch (e) { return { error: `Apple wouldn’t give the dates (${e.errorCode || e.message})` }; }
+    return { items };
   }
   // one page at a time, so the first covers can show straight away
   if (typeof arg?.offset === 'number') {
@@ -307,7 +309,7 @@ async function page(cmd, arg) {
     return { items: r.data.data.map(map), next: r.data.next ? arg.offset + r.data.data.length : null };
   }
   const items = [];
-  for (let offset = 0; offset < 1000; offset += 100) {
+  for (let offset = 0; offset < (arg?.all ? 5000 : 1000); offset += 100) {
     const r = await k.api.music(path, { limit: 100, offset });
     items.push(...r.data.data.map(map));
     if (!r.data.next) break;

@@ -202,7 +202,7 @@ for (const type of ['pointerdown', 'pointerup', 'keydown', 'wheel', 'input', 'sc
 // Typing, scrolling or using a menu means you're still busy with it, wherever the mouse has drifted
 for (const type of ['keydown', 'wheel', 'input', 'contextmenu']) addEventListener(type, () => { armed = false; clearTimeout(leaving); leaving = null; }, true);
 const inField = () => document.hasFocus() && !!document.activeElement?.matches('#p input:not([type=range],[type=checkbox]), #p select');
-const inMenu = () => !!document.querySelector('#menu:not([hidden])');
+const inMenu = () => !!document.querySelector('#menu:not([hidden]),.more:not([hidden])');
 addEventListener('mousemove', e => { over = !!e.target.closest('#p'); if (over) last = Date.now(); });
 setInterval(async () => {
   if (desk.cursor && want) {

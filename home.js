@@ -37,6 +37,7 @@ async function sectionsPage(wanted, pinsOnTop, extra) {
     else if (r.items.length) {
       const items = r.items.slice(0, limit).map(x => kind ? { ...x, kind } : x);
       section(title, items, songsFrom(items), cmd === 'songs');
+      $('head').textContent = '';
     }
   }
   if (extra) extra();

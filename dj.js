@@ -12,7 +12,7 @@ const panel = cls => {
   request++; front = false; drawPins(); $('grid').textContent = ''; $('grid').classList.remove('recent'); $('head').textContent = '';
   const el = node('div', `sec ${cls}`); $('grid').append(el); return el;
 };
-const openPanel = () => { $('settings').hidden = true; stopRecording(); mini(false); };
+const openPanel = () => { showLibrary(); $('settings').hidden = true; stopRecording(); mini(false); };
 
 // ---- Search history: remembered when you press Enter or pick a result ----
 let searches = stored('searches', []);

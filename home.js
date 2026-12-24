@@ -33,16 +33,41 @@ function showHearted(all) {
     const from = songs.filter(s => s.src !== 'youtube');
     start({ songs: from.map(s => s.id), startWith: from.indexOf(x) });
   }, all);
-  const sec = $('grid').lastChild, sort = document.createElement('div');
-  sort.className = 'sort'; sort.setAttribute('role', 'group'); sort.setAttribute('aria-label', 'Sort hearted songs');
+  const sec = $('grid').lastChild;
+  sortButtons(sec, 'Sort hearted songs', az, value => { localStorage.heartSort = value; sec.remove(); showHearted(all); });
+  $('grid').prepend(sec);
+}
+function sortButtons(sec, name, az, pick) {
+  const sort = document.createElement('div');
+  sort.className = 'sort'; sort.setAttribute('role', 'group'); sort.setAttribute('aria-label', name);
   for (const [value, label] of [['new', 'Newest'], ['az', 'A–Z']]) {
     const b = document.createElement('button'), on = az === (value === 'az');
     b.type = 'button'; b.textContent = label; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on);
-    b.onclick = () => { localStorage.heartSort = value; sec.remove(); showHearted(all); };
+    b.onclick = () => pick(value);
     sort.append(b);
   }
   sec.querySelector('h2').after(sort);
-  $('grid').prepend(sec);
+}
+// Your whole library. Apple hands it over A to Z; the dates are only fetched if you ask for Newest.
+async function showSongs(byName, old) {
+  const mine = request;
+  let az = localStorage.songSort !== 'new', songs = byName;
+  if (!az) {
+    $('head').textContent = 'Sorting by newest…';
+    const r = await desk.music('songs', { dates: true });
+    if (mine !== request) return;
+    $('head').textContent = '';
+    if (r.items?.some(s => s.added)) songs = [...r.items].sort((x, y) => (y.added || '').localeCompare(x.added || ''));
+    else { say(r.error || 'Apple didn’t say when these were added.'); az = true; }
+  }
+  // a few hundred around the one you picked: a queue of thousands is too much for Apple's player
+  section('Your songs', songs, x => {
+    const from = Math.max(0, songs.indexOf(x) - 50), queue = songs.slice(from, from + 500);
+    start({ songs: queue.map(s => s.id), startWith: queue.indexOf(x) });
+  }, true);
+  const sec = $('grid').lastChild;
+  sortButtons(sec, 'Sort your songs', az, value => { localStorage.songSort = value; showSongs(byName, sec); });
+  if (old) old.replaceWith(sec);
 }
 document.head.insertAdjacentHTML('beforeend', `<style>.sort{display:flex;gap:4px;margin:0 8px 0 auto}
 .sort button{font-size:11px;padding:4px 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--a) 45%,transparent)}
@@ -62,7 +87,8 @@ async function sectionsPage(wanted, pinsOnTop, extra) {
     if (r.error) problem = r.error;
     else if (r.items.length) {
       const items = r.items.slice(0, limit).map(x => kind ? { ...x, kind } : x);
-      section(title, items, songsFrom(items), cmd === 'songs');
+      if (cmd === 'songs') await showSongs(items);
+      else section(title, items, songsFrom(items));
       $('head').textContent = '';
     }
   }

@@ -291,6 +291,16 @@ async function page(cmd, arg) {
   // Library ids start with "p." or "l."; anything else is from the Apple Music catalogue
   const base = arg && /^[pl]\./.test(arg.id) ? 'v1/me/library' : 'v1/catalog/{{storefrontId}}';
   const path = cmd === 'tracks' ? `${base}/${arg.kind}s/${arg.id}/tracks` : `v1/me/library/${cmd}`;
+  // Songs carry no date of their own, so "Newest" goes by when each one's album was added
+  if (cmd === 'songs' && arg?.dates) {
+    const songs = [];
+    for (let offset = 0; offset < 5000; offset += 100) {
+      const r = await k.api.music(path, { limit: 100, offset, include: 'albums' });
+      songs.push(...r.data.data.map(x => ({ ...map(x), added: x.relationships?.albums?.data?.[0]?.attributes?.dateAdded || '' })));
+      if (!r.data.next) break;
+    }
+    return { items: songs };
+  }
   // one page at a time, so the first covers can show straight away
   if (typeof arg?.offset === 'number') {
     const r = await k.api.music(path, { limit: 30, offset: arg.offset });

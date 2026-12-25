@@ -51,10 +51,14 @@ $('radio').onclick = async () => {
 // ---- Listening stats: counts songs you've heard for 30 seconds in this player ----
 let stats = {};
 try { stats = JSON.parse(localStorage.stats || '{}'); } catch (e) {}
-let hearing = '', heard = 0;
+let hearing = '', heard = 0, reached = '';
 setInterval(() => {
   if (!$('art').classList.contains('playing')) return;
   const title = $('name').textContent, artist = $('by').textContent, key = `${title}|${artist}`;
+  // only time that actually moved: a song stuck loading still says it's playing
+  const spot = $('now').textContent, stuck = key === hearing && spot === reached;
+  reached = spot;
+  if (stuck) return;
   if (key !== hearing) { hearing = key; heard = 0; }
   heard += 5;
   const s = stats[key] || (stats[key] = { title, artist, plays: 0, secs: 0, first: Date.now() });
@@ -414,9 +418,9 @@ function showStats() {
   const hero = make('div', 'hero'), words = make('div', 'words'), top = songs[0];
   if (top?.art) hero.style.setProperty('--hero', `url("${top.art.replace(/"/g, '%22')}")`);
   words.append(make('small', '', top ? `Top song · ${range.name}` : range.name), make('b', '', top ? top.title : 'Nothing yet'),
-    make('span', '', top ? `${top.artist} · ${top.plays} ${top.plays === 1 ? 'play' : 'plays'}` : 'A song counts after 30 seconds.'));
+    make('span', '', top ? `${top.artist} · ${top.plays} ${top.plays === 1 ? 'play' : 'plays'} · ${span(top.secs)}` : 'A song counts after 30 seconds.'));
   const big = make('div', 'big');
-  big.append(make('b', '', span(secs)), make('span', '', 'listened'));
+  big.append(make('b', '', span(secs)), make('span', '', 'all songs together'));
   hero.append(cover(top?.art, top?.title, ''), words, big);
   if (top) { clickable(hero, `Play ${top.title}`, () => playStat(top)); songMenu(hero, top); }
   page.append(hero);

@@ -10,7 +10,7 @@ An in-game music player for Windows: Apple Music and YouTube Music, with a smart
 3. Download this repository (Code > Download ZIP), unzip it and double-click `run.bat`.
 4. In settings, press **Sign in** and log in with your own Apple Music account.
 
-`make-exe.bat` adds a desktop shortcut.
+`setup\make-exe.bat` builds `Neon Player.exe` and adds a desktop shortcut.
 
 ## Updating
 Settings > More > Updates from GitHub > **Check for updates**.

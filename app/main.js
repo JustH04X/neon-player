@@ -1,5 +1,10 @@
 const { clipboard, ClipboardItem, nativeImage, Tray, Menu, shell, desktopCapturer, session, app, components, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const http = require('http'), fs = require('fs'), path = require('path');
+// The folder you see holds the launcher; the app's own files live in "app"
+const ROOT = path.join(__dirname, '..');
+const picture = name => path.join(__dirname, 'pictures', name);
+// the pages ask for files by name alone, so find which folder each is in
+const asset = name => ['screens', 'music', 'effects', 'extras', 'pictures'].map(d => path.join(__dirname, d, name)).find(f => fs.existsSync(f));
 const PORT = 47831; // fixed, so saved positions survive restarts
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 let win, apple, docked = false, music;
@@ -45,7 +50,7 @@ ipcMain.handle('lyrics', async (_, song) => {
     return { synced: timed || '', plain: best.plainLyrics || '', instrumental: !!best.instrumental, off: !!timed && gap(best) > 3 };
   } catch (e) { console.log('lyrics', e.message); return { error: 'Couldn’t reach the lyrics service. Press Lyrics to try again.' }; }
 });
-const updates = () => require('./updater')({ appDir: __dirname, dataDir: app.getPath('userData') });
+const updates = () => require('./updater')({ appDir: ROOT, dataDir: app.getPath('userData') });
 // For the blurred full screen: keep the player out of screen captures, and say which part of which screen it covers
 ipcMain.handle('backdrop', async (_, on) => {
   if (!alive()) return {};
@@ -351,9 +356,9 @@ ipcMain.handle('startup', (_, on) => {
       // tidy up the entry the first version of this setting may have left behind
       app.setLoginItemSettings({ name: 'unts', openAtLogin: false });
       if (on) shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create', { target: process.execPath,
-        args: `"${app.getAppPath()}"`, cwd: app.getAppPath(), icon: path.join(app.getAppPath(), 'unts.ico'), iconIndex: 0 });
+        args: `"${app.getAppPath()}"`, cwd: app.getAppPath(), icon: picture('unts.ico'), iconIndex: 0 });
       else if (fs.existsSync(link)) fs.unlinkSync(link);
-    }
+    } else if (fs.existsSync(link)) shell.writeShortcutLink(link, 'update', { icon: picture('unts.ico'), iconIndex: 0 });
   } catch (e) { console.log('startup', e.message); }
   return fs.existsSync(link);
 });
@@ -516,7 +521,7 @@ ipcMain.handle('copyimage', async (_, data) => {
 let presence;
 ipcMain.on('presence', (_, what) => {
   if (!alive()) return;
-  presence = presence || require('./presence')(require('./package.json').discordAppId || '', text => { if (alive()) win.webContents.send('presence', text); });
+  presence = presence || require('./presence')(require('../package.json').discordAppId || '', text => { if (alive()) win.webContents.send('presence', text); });
   presence(what);
 });
 let signingIn;
@@ -565,14 +570,22 @@ function reopen() {
   win.show(); win.setSkipTaskbar(false); win.setAlwaysOnTop(!docked, 'screen-saver');
   win.webContents.executeJavaScript('show(true)');
 }
+// Clear away the copies left at the top from before the files moved into folders
+function tidyOldFiles() {
+  const old = ['main.js', 'preload.js', 'updater.js', 'presence.js', 'meter.cs', 'player.html', 'splash.html', 'launcher.cs', 'make-exe.bat',
+    'unts.ico', 'unts.png', 'download', ...[1, 2, 3, 4, 5, 6].map(n => `tour${n}.png`),
+    ...'desktop ui settings tidy bar hub move full backdrop lyrics tour menu queue home youtube dj journal together room-core talk discord wave fx drops pet extras handy share qr'.split(' ').map(n => `${n}.js`)];
+  for (const name of old) try { fs.rmSync(path.join(ROOT, name), { force: true }); } catch (e) { console.log('tidy', name, e.message); }
+}
 app.whenReady().then(async () => {
+  tidyOldFiles();
   setTimeout(() => ytReady().catch(e => console.log('youtube', e.message)), 10000);
   app.setAppUserModelId('unts');
   // Loading screen while the playback component and Apple Music start up
   const started = Date.now(), pause = ms => new Promise(done => setTimeout(done, ms));
   const splash = new BrowserWindow({ width: 260, height: 260, frame: false, transparent: true, resizable: false,
-    hasShadow: false, alwaysOnTop: true, skipTaskbar: true, icon: path.join(__dirname, 'unts.ico') });
-  splash.loadFile(path.join(__dirname, 'splash.html'));
+    hasShadow: false, alwaysOnTop: true, skipTaskbar: true, icon: picture('unts.ico') });
+  splash.loadFile(asset('splash.html'));
   await components.whenReady();
   // Don't load pictures into Apple's page while nobody can see it
   session.fromPartition('persist:apple').webRequest.onBeforeRequest((d, done) =>
@@ -585,11 +598,11 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
-    res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : name.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
-    fs.createReadStream(path.join(__dirname, name)).pipe(res);
+    const wanted = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    res.setHeader('Content-Type', wanted.endsWith('js') ? 'text/javascript' : wanted.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
+    fs.createReadStream(asset(wanted)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {
-    win = new BrowserWindow({ ...screen.getPrimaryDisplay().bounds, transparent: true, frame: false, show: false, icon: path.join(__dirname, 'unts.ico'),
+    win = new BrowserWindow({ ...screen.getPrimaryDisplay().bounds, transparent: true, frame: false, show: false, icon: picture('unts.ico'),
       resizable: false, hasShadow: false, skipTaskbar: false,
       webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false, backgroundThrottling: false } });
     win.setAlwaysOnTop(true, 'screen-saver');
@@ -599,7 +612,7 @@ app.whenReady().then(async () => {
     win.on('close', e => { e.preventDefault(); win.webContents.executeJavaScript('show(false)'); win.setSkipTaskbar(true); });
     // Minimising would swallow the pop-ups, so it tucks away the same way instead
     win.on('minimize', () => { win.showInactive(); win.webContents.executeJavaScript('show(false)'); win.setSkipTaskbar(true); });
-    tray = new Tray(path.join(__dirname, 'unts.ico'));
+    tray = new Tray(picture('unts.ico'));
     tray.setToolTip('Neon Player');
     const send = action => () => win.webContents.send('action', action);
     tray.setContextMenu(Menu.buildFromTemplate([

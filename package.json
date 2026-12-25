@@ -1,4 +1,4 @@
-{"name":"unts","version":"2.0.0","main":"main.js","discordAppId": "1585838759382098002",
+{"name":"unts","version":"2.0.0","main":"app/main.js","discordAppId": "1585838759382098002",
   "updateRepo":"JustH04X/neon-player","scripts":{"start":"electron ."},
 "dependencies":{"ytmusic-api":"^5.3.0"},
 "devDependencies":{"electron":"https://github.com/castlabs/electron-releases#v44.1.0+wvcus"}}

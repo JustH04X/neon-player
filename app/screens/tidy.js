@@ -2,7 +2,7 @@
 // Runs last, so every script has added its controls first. They're moved, not remade, so they work as before.
 (() => {
   // collect each control before moving any: one that's off the page can't be found by id
-  const ids = ['vis', 'bars', 'hears', 'sat', 'solid', 'glow', 'vinyl', 'wave', 'wavesize', 'thumpy', 'fx', 'pet', 'petwear'];
+  const ids = ['shape', 'vis', 'bars', 'hears', 'sat', 'solid', 'glow', 'vinyl', 'wave', 'wavesize', 'thumpy', 'fx', 'pet', 'petwear'];
   const found = Object.fromEntries(ids.map(i => [i, $(i)])), trydrop = $('trydrop'), note = $('wavehears'), themes = $('themes');
   const s = $('settings'), tabs = s.querySelector('.stabs'), look = s.querySelector('.pane');
   const row = id => found[id].closest('label');
@@ -41,7 +41,7 @@
 
   // the old cards on Look are now empty or gone
   look.textContent = '';
-  look.append(themeCard, card('', row('sat'), row('solid'), row('glow'), row('vinyl')));
+  look.append(themeCard, card('', row('shape'), row('sat'), row('solid'), row('glow'), row('vinyl')));
   look.after(effects);
   tab.type = 'button'; tab.setAttribute('role', 'tab');
   tabs.children[0].after(tab);

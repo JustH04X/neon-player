@@ -76,7 +76,7 @@
     if (fresh) line.seen = window.waveDrop;
     const drop = line.drop = fresh ? 1 : Math.max(0, line.drop - passed / 1500);
     const t = line.phase += passed / 1000 * (playing ? .15 + kick * 5 + drop * 7 : .1);
-    const scale = +p.style.scale || 1, reach = size.value / 100 * (small ? 30 : 56), radius = Math.min(22 * scale, h / 2);
+    const scale = +p.style.scale || 1, reach = size.value / 100 * (small ? 30 : 56), radius = Math.min((parseFloat(getComputedStyle(p).borderTopLeftRadius) || 22) * scale, h / 2);
     // fewer ripples on the small card, so they stay the same size
     const ripples = small ? [8, 13, 3] : [15, 24, 6];
     c.setTransform(ratio, 0, 0, ratio, EDGE * ratio, EDGE * ratio);

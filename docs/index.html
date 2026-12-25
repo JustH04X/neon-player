@@ -28,6 +28,11 @@ button.quiet{background:#ffffff14;color:inherit;font-weight:500}
 <h1>Listen together</h1>
 <p id="says" role="status"></p>
 
+<section id="nocode" hidden>
+<input id="code" placeholder="Paste the room code" autocomplete="off" spellcheck="false" aria-label="Room code">
+<button id="usecode" type="button">Use this code</button>
+</section>
+
 <section id="setup" hidden>
 <p>Your friend plays on Neon Player, you play on your own Spotify. You need Spotify Premium.</p>
 <ol>
@@ -41,6 +46,7 @@ button.quiet{background:#ffffff14;color:inherit;font-weight:500}
 
 <section id="start" hidden>
 <p>Open Spotify on your computer or phone and play any song for a moment, so it knows where to play. Then join.</p>
+<input id="name" placeholder="Your name" maxlength="24" aria-label="Your name">
 <button id="join" type="button">Join the room</button>
 <button id="forget" type="button" class="quiet">Use a different Client ID</button>
 </section>

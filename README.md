@@ -33,13 +33,17 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Compact bar
+
+Settings, Look, Player shape. One slim bar with the library and settings dropping from it (or rising, if you keep it low on the screen).
+
 ## Music map
 
 Press “...” then Music map (or Map in the DJ tab). Every song you’ve played is a star, grouped by artist or genre. Drag, zoom, click a star to play it, or circle a few to make a mix. “New for you” suggests songs like yours (from YouTube Music) and genre charts (from iTunes).
 
 ## Listen together
 
-Press “...” then Listen together and send the link. Your friend opens it in a browser and connects their Spotify (Premium); play, pause, skip and position stay in step, each on their own subscription. Only song names and timings are sent, through free public relays, locked with the room code. The web page lives in `docs` and needs GitHub Pages switched on.
+Press “...” then Listen together. **Create a room** and send the code, or **Join with a code**. A friend without Neon Player can use the web page with their own Spotify (Premium): copy the link for Spotify friends. Play, pause, skip and position stay in step. Only names, the service used and song titles and timings are sent, through free public relays, locked with the room code.
 
 ## Dancing panda
 

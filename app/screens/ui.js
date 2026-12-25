@@ -70,7 +70,7 @@ async function apply() {
 }
 function stopRecording() { if (recording) { recording = null; apply(); } }
 addEventListener('keydown', e => {
-  if (!recording) { if (e.target.id !== 'q' && !e.target.closest?.('#starmap')) e.stopPropagation(); return; }
+  if (!recording) { if (e.target.id !== 'q' && !e.target.closest?.('#starmap,#roompanel,#joinrow')) e.stopPropagation(); return; }
   e.preventDefault(); e.stopPropagation();
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
   if (e.key !== 'Escape') {

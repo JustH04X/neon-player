@@ -53,7 +53,7 @@ window.Room = (() => {
   const keyOf = x => `${plain(x.title)}|${plain(String(x.artist).split(/,|&/)[0])}`;
 
   // adapter: read() -> {title, artist, playing, pos, dur} or null; load(song, pos); setPlaying(on); seek(pos)
-  async function join({ code, host, name, adapter, onStatus = () => {}, onPeople = () => {}, every = setInterval, stop = clearInterval, relays = RELAYS }) {
+  async function join({ code, host, name, adapter, onStatus = () => {}, onPeople = () => {}, onClosed = () => {}, every = setInterval, stop = clearInterval, relays = RELAYS }) {
     const me = random(8), hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', bytes(s)));
     const key = await crypto.subtle.importKey('raw', await hash(`neon-room-key|${code}`), 'AES-GCM', false, ['encrypt', 'decrypt']);
     const topic = `neonplayer/${[...await hash(`neon-room-topic|${code}`)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('')}`;
@@ -62,7 +62,7 @@ window.Room = (() => {
 
     async function send(type, extra = {}) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes(JSON.stringify({ type, from: me, name, id: `${me}-${count++}`, ...extra }))));
+      const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes(JSON.stringify({ type, from: me, name, host, service: adapter.service?.() || '', id: `${me}-${count++}`, ...extra }))));
       const out = new Uint8Array(12 + data.length); out.set(iv); out.set(data, 12);
       for (const l of links) l.send(out);
     }
@@ -74,7 +74,7 @@ window.Room = (() => {
       leader = me; following = keyOf(state.song); missing = '';
       return send(type, state);
     }
-    const who = () => onPeople([...people.values()].map(p => p.name));
+    const who = () => onPeople([...people.values()].map(({ name, service, host }) => ({ name, service, host })));
 
     async function apply(m) {
       if (busy) { waiting = m; return; }
@@ -121,10 +121,11 @@ window.Room = (() => {
       catch (e) { return; }
       if (m.from === me || seen.has(m.id) || gone) return;
       seen.add(m.id); if (seen.size > 500) seen.delete(seen.values().next().value);
-      if (m.type === 'bye') { people.delete(m.from); if (leader === m.from) leader = null; return who(); }
-      const fresh = !people.has(m.from);
-      people.set(m.from, { name: m.name, at: performance.now() });
-      if (fresh) who();
+      if (m.type === 'close' && m.host && !host) return onClosed();
+      if (m.type === 'bye' || m.type === 'close') { people.delete(m.from); if (leader === m.from) leader = null; return who(); }
+      const old = people.get(m.from), fresh = !old;
+      people.set(m.from, { name: String(m.name || 'Friend').slice(0, 24), service: String(m.service || '').slice(0, 20), host: !!m.host, at: performance.now() });
+      if (fresh || old.service !== m.service || old.name !== m.name) who();
       // someone just arrived: say hello back, and tell them what's on
       if (fresh || m.type === 'hello') {
         send('here');
@@ -171,9 +172,11 @@ window.Room = (() => {
     }));
     const timer = every(tick, 1200);
     return {
-      leave() { if (gone) return; send('bye'); gone = true; stop(timer); setTimeout(() => links.forEach(l => l.close()), 300); },
+      leave(close) { if (gone) return; send(close && host ? 'close' : 'bye'); gone = true; stop(timer); setTimeout(() => links.forEach(l => l.close()), 300); },
       code
     };
   }
-  return { join, newCode: () => random(14) };
+  const tidyCode = text => { const c = String(text || '').trim().split('#').pop().toLowerCase().replace(/[^a-z0-9]/g, ''); return c.length >= 12 && c.length <= 40 ? c : ''; };
+  const showCode = code => code.toUpperCase().match(/.{1,4}/g).join('-');
+  return { join, newCode: () => random(12), tidyCode, showCode };
 })();

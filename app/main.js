@@ -607,7 +607,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const wanted = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/discover.js', '/starmap.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const wanted = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/compact.js', '/discover.js', '/starmap.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', wanted.endsWith('js') ? 'text/javascript' : wanted.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(asset(wanted)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

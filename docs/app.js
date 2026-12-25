@@ -7,7 +7,7 @@ const store = {
   get(k) { try { return localStorage.getItem(`listen.${k}`) || ''; } catch (e) { return ''; } },
   set(k, v) { try { v ? localStorage.setItem(`listen.${k}`, v) : localStorage.removeItem(`listen.${k}`); } catch (e) {} }
 };
-const show = id => ['setup', 'start', 'inroom'].forEach(s => $(s).hidden = s !== id);
+const show = id => ['nocode', 'setup', 'start', 'inroom'].forEach(s => $(s).hidden = s !== id);
 
 // ---- signing in to Spotify (no password or secret ever touches this page) ----
 const random = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(48)))).replace(/[+/=]/g, 'a');
@@ -64,6 +64,7 @@ let last = null, lastAt = 0;
 const plain = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\(.*?\)|\[.*?\]| - .*$/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
 const stale = () => { lastAt = 0; };
 const adapter = {
+  service: () => 'Spotify',
   async read() {
     // ask Spotify every other time and count forward in between, to stay well inside its limits
     if (Date.now() - lastAt > 2200) {
@@ -97,21 +98,30 @@ const clock = new Worker(URL.createObjectURL(new Blob(['let t; onmessage = e => 
 // ---- the page ----
 let room = null;
 const code = (() => {
-  const fromLink = location.hash.slice(1);
-  if (/^[a-z0-9]{8,40}$/.test(fromLink)) store.set('room', fromLink);
+  const fromLink = Room.tidyCode(location.hash.slice(1));
+  if (fromLink) store.set('room', fromLink);
   return store.get('room');
 })();
 async function enter() {
   show('inroom');
   says('Joining…');
-  room = await Room.join({ code, host: false, name: 'your friend on Spotify', adapter,
+  room = await Room.join({ code, host: false, name: store.get('name') || 'Spotify friend', adapter,
     every: (fn, ms) => { clock.onmessage = fn; clock.postMessage(ms); }, stop: () => clock.postMessage(0),
-    onStatus: says, onPeople: names => $('who').textContent = names.length ? `Here with you: ${names.join(', ')}` : 'Nobody else is here yet.' });
+    onStatus: says, onPeople: list => $('who').textContent = list.length ? `Here with you: ${list.map(p => p.name + (p.host ? ' (host)' : '')).join(', ')}` : 'Nobody else is here yet.',
+    onClosed: () => { room?.leave(); room = null; show('start'); says('The host closed the room.'); } });
 }
 $('redirect').textContent = HERE;
 $('client').value = store.get('client');
 $('connect').onclick = signIn;
+$('name').value = store.get('name');
+$('name').oninput = () => store.set('name', $('name').value.trim());
 $('join').onclick = enter;
+// no link to hand: the code on its own does the same job
+$('usecode').onclick = () => {
+  const found = Room.tidyCode($('code').value);
+  if (!found) return says('That isn’t a room code. Copy the whole thing.');
+  location.hash = found;
+};
 $('leave').onclick = () => { room?.leave(); room = null; show('start'); says('You left the room.'); };
 $('forget').onclick = () => { for (const k of ['client', 'access', 'refresh', 'until']) store.set(k, ''); show('setup'); says(''); };
 addEventListener('pagehide', () => room?.leave());
@@ -125,6 +135,6 @@ addEventListener('hashchange', () => location.reload());
     else if (back.has('error')) says('Spotify sign in was cancelled.');
     else await token({ grant_type: 'authorization_code', code: back.get('code'), redirect_uri: HERE, code_verifier: store.get('verifier') }).catch(e => says(e.message));
   }
-  if (!code) return says('Ask your friend for their room link, then open it here.');
+  if (!code) { show('nocode'); return says('Ask your friend for their room code.'); }
   show(store.get('refresh') ? 'start' : 'setup');
 })();

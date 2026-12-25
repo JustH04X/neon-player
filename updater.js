@@ -4,8 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const WANTED = /^[\w -]+(\.[\w-]+)*\.(js|html|css|json|cs|bat|ico|png|md)$/i;
-const NEEDED = ['main.js', 'player.html', 'package.json'];
+// The app's own files: those at the top, and anything in its app and setup folders (never dot files or "..")
+const NAME = /^[\w -]+(\.[\w-]+)*\.(js|html|css|json|cs|bat|ico|png|md)$/i;
+const wanted = file => {
+  const parts = file.split('/'), name = parts.pop();
+  return NAME.test(name) && name !== 'package-lock.json' && (!parts.length || (['app', 'setup'].includes(parts[0]) && parts.every(p => /^[\w -]+$/.test(p))));
+};
 const tidyRepo = text => {
   const m = String(text || '').trim().replace(/\.git$/, '').replace(/\/+$/, '').match(/^(?:https?:\/\/github\.com\/)?([\w.-]+\/[\w.-]+)$/i);
   return m ? m[1] : '';
@@ -35,16 +39,13 @@ module.exports = ({ appDir, dataDir, get = fetch }) => {
   async function apply(text, sha) {
     const repo = tidyRepo(text) || defaultRepo();
     if (!repo || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('Check for an update first.');
-    let tree = (await api(repo, `git/trees/${sha}`)).tree, prefix = '';
+    const tree = (await api(repo, `git/trees/${sha}?recursive=1`)).tree.filter(f => f.type === 'blob').map(f => f.path);
     // the files may have been uploaded inside a folder
-    if (!tree.some(f => f.path === 'main.js')) {
-      for (const folder of tree.filter(f => f.type === 'tree')) {
-        const inside = (await api(repo, `git/trees/${folder.sha}`)).tree;
-        if (inside.some(f => f.path === 'main.js')) { tree = inside; prefix = `${folder.path}/`; break; }
-      }
-    }
-    const names = tree.filter(f => f.type === 'blob' && WANTED.test(f.path) && f.path !== 'package-lock.json').map(f => f.path);
-    if (NEEDED.some(n => !names.includes(n))) throw new Error('That repository doesn’t hold the player’s files.');
+    const prefix = tree.includes('package.json') ? '' : (tree.find(f => /^[^/]+\/package\.json$/.test(f)) || '').replace('package.json', '');
+    const names = tree.filter(f => f.startsWith(prefix)).map(f => f.slice(prefix.length)).filter(wanted);
+    const flat = ['main.js', 'player.html'], foldered = ['app/main.js', 'app/screens/player.html'];
+    if (!names.includes('package.json') || ![flat, foldered].some(set => set.every(n => names.includes(n))))
+      throw new Error('That repository doesn’t hold the player’s files.');
 
     // download and check everything before touching anything
     const files = new Map();
@@ -65,12 +66,16 @@ module.exports = ({ appDir, dataDir, get = fetch }) => {
     const added = [];
     for (const name of files.keys()) {
       const here = path.join(appDir, name);
-      if (fs.existsSync(here)) fs.copyFileSync(here, path.join(backup, name)); else added.push(name);
+      const copy = path.join(backup, name);
+      if (fs.existsSync(here)) { fs.mkdirSync(path.dirname(copy), { recursive: true }); fs.copyFileSync(here, copy); } else added.push(name);
     }
     try {
-      for (const [name, data] of files) fs.writeFileSync(path.join(appDir, name), data);
+      for (const [name, data] of files) {
+        fs.mkdirSync(path.dirname(path.join(appDir, name)), { recursive: true });
+        fs.writeFileSync(path.join(appDir, name), data);
+      }
     } catch (e) {
-      for (const name of fs.readdirSync(backup)) fs.copyFileSync(path.join(backup, name), path.join(appDir, name));
+      for (const name of files.keys()) if (!added.includes(name)) fs.copyFileSync(path.join(backup, name), path.join(appDir, name));
       for (const name of added) fs.rmSync(path.join(appDir, name), { force: true });
       throw new Error('Couldn’t write the new files, so the old ones were put back.');
     }

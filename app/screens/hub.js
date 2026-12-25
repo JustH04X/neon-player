@@ -12,7 +12,7 @@ function leaveHub() {
 const pickTab = id => { for (const t of hubTabs) $(t).classList.toggle('sel', t === id); localStorage.hubTab = id; };
 $('hubtabs').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b) { showLibrary(); pickTab(b.id); }
+  if (b && hubTabs.includes(b.id)) { showLibrary(); pickTab(b.id); }
 }, true);
 $('hubbtn').onclick = () => {
   if (inHub() && !$('p').classList.contains('min')) return mini(true);

@@ -483,6 +483,15 @@ ipcMain.handle('songinfo', async (_, what) => {
     return { genre: same[0].primaryGenreName || '', year };
   } catch (e) { return null; }
 });
+// What's big in one genre, from the iTunes chart
+ipcMain.handle('genretop', async (_, id) => {
+  if (!Number.isInteger(id)) return { error: 'No such genre.' };
+  try {
+    const r = await fetch(`https://itunes.apple.com/gb/rss/topsongs/limit=40/genre=${id}/json`, { signal: AbortSignal.timeout(8000) });
+    const entries = [].concat((await r.json()).feed?.entry || []);
+    return { items: entries.map(x => ({ title: x['im:name']?.label || '', artist: x['im:artist']?.label || '', art: x['im:image']?.at(-1)?.label || '' })).filter(x => x.title) };
+  } catch (e) { console.log('genre', e.message); return { error: 'Couldn’t reach the charts. Try again.' }; }
+});
 // The visualiser needs a "user gesture" to start listening, so it is started from here
 let hear = { mode: 'music', youtube: false };
 ipcMain.on('listen', (_, what) => { if (!alive()) return; hear = what; win.webContents.executeJavaScript('startListening()', true); });
@@ -598,7 +607,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const wanted = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const wanted = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/tidy.js', '/discover.js', '/starmap.js', '/room-core.js', '/together.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', wanted.endsWith('js') ? 'text/javascript' : wanted.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(asset(wanted)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

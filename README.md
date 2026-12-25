@@ -33,6 +33,10 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Music map
+
+Press “...” then Music map (or Map in the DJ tab). Every song you’ve played is a star, grouped by artist or genre. Drag, zoom, click a star to play it, or circle a few to make a mix. “New for you” suggests songs like yours (from YouTube Music) and genre charts (from iTunes).
+
 ## Listen together
 
 Press “...” then Listen together and send the link. Your friend opens it in a browser and connects their Spotify (Premium); play, pause, skip and position stay in step, each on their own subscription. Only song names and timings are sent, through free public relays, locked with the room code. The web page lives in `docs` and needs GitHub Pages switched on.

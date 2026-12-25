@@ -647,7 +647,7 @@ body.game .ring{filter:none!important}body.game .backdrop{display:none!important
 // Nothing is recorded or saved. If listening isn't possible, the timed animation carries on.
 let ear = null, opening = false, deaf = false;
 // the visualiser and the wavy outline both need to hear the music, but only while it plays
-const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
+const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('full') && localStorage.fx !== 'off' && $('art').classList.contains('playing')) || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
 $('looks').insertAdjacentHTML('beforeend', '<label><span>Visualiser and wave hear</span><select id="hears" class="btn"><option value="music">Music only</option><option value="pc">All PC sound</option></select></label>');
 $('hears').value = localStorage.hears || 'music';
 const listenNow = () => desk.listen({ mode: $('hears').value, youtube: onYT() });
@@ -667,9 +667,28 @@ async function startListening() {
     const source = audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
     source.connect(analyser);
     // a second, unsmoothed ear for drum hits: what counts is a sudden rise in the low end, not how loud it is
-    const hits = audio.createAnalyser(); hits.fftSize = 1024; hits.smoothingTimeConstant = 0; source.connect(hits);
+    const hits = audio.createAnalyser(); hits.fftSize = 2048; hits.smoothingTimeConstant = 0; source.connect(hits);
     const low = new Float32Array(hits.frequencyBinCount);
-    let before = 0, biggest = 0, since = 0, lately = 0, earlier = 0, heardFor = 0, rest = 0;
+    let biggest = 0, since = 0, lately = 0, earlier = 0, heardFor = 0, rest = 0;
+    const past = [0, 0, 0];
+    const listenForHits = () => {
+      hits.getFloatFrequencyData(low);
+      // only the very bottom (about 47-95 Hz), where kick drums and 808s live and voices don't
+      let thump = 0;
+      for (let i = 2; i <= 4; i++) thump += 10 ** (low[i] / 20) || 0;
+      const rise = Math.max(0, thump - past.shift());
+      past.push(thump);
+      // remembered for a long while, so a quiet verse isn't mistaken for drums
+      biggest = Math.max(rise, biggest * .9995); since++;
+      // a hit is a sharp jump: large next to the last big ones, and most of what's there right now
+      if (since > 12 && rise > biggest * .35 && rise > thump * .4 && rise > .004) {
+        since = 0;
+        window.waveHit = { at: performance.now(), power: Math.min(1, .45 + rise / biggest * .55) };
+      }
+      // a drop: the low end suddenly much fuller than it has been over the last few seconds
+      heardFor++; rest--; lately += (thump - lately) * .023; earlier += (thump - earlier) * Math.max(.0036, 1 / heardFor);
+      if (heardFor > 260 && rest < 0 && earlier > .004 && lately > earlier * 2 && lately > .03) { rest = 660; window.waveDrop = performance.now(); }
+    };
     const levels = new Uint8Array(analyser.frequencyBinCount), bars = [...$('viz').children], small = [...$('tviz').children];
     document.body.classList.add('live');
     let quiet = 0, peak = .1;
@@ -687,28 +706,18 @@ async function startListening() {
       // measured against the recent loudest, so it still pulses at low volume
       peak = Math.max(bass, peak * .995, .1);
       const beat = (bass / peak) ** 4;
-      hits.getFloatFrequencyData(low);
-      let thump = 0;
-      for (let i = 1; i <= 3; i++) thump += 10 ** (low[i] / 20) || 0;   // about 45 to 140 Hz
-      const rise = Math.max(0, thump - before);
-      before = thump; biggest = Math.max(rise, biggest * .99); since++;
-      const hit = since > 5 && rise > biggest * .4 && rise > .002;
-      if (hit) since = 0;
-      // a drop: the low end suddenly much fuller than it has been over the last few seconds
-      heardFor++; rest--; lately += (thump - lately) * .05; earlier += (thump - earlier) * Math.max(.008, 1 / heardFor);
-      if (heardFor > 120 && rest < 0 && earlier > .004 && lately > earlier * 2 && lately > .03) { rest = 300; window.waveDrop = performance.now(); }
-      window.waveLevels = levels; window.waveKick = hit ? Math.min(1, .45 + rise / biggest * .55) : 0;
+      window.waveLevels = levels;
       $('p').querySelector('.ring').style.opacity = .35 + beat * .65;
       for (const light of document.querySelectorAll('.pulse')) light.style.opacity = .05 + beat * .95;
     };
-    ear = { stream, audio, timer: setInterval(draw, 33) };
+    ear = { stream, audio, timer: setInterval(draw, 33), quick: setInterval(listenForHits, 15) };
     if (!wantsEar()) stopListening();
   } catch (e) { console.log('visualiser', e.message); }
   opening = false;
 }
 function stopListening() {
   if (!ear) return;
-  clearInterval(ear.timer); ear.stream.getTracks().forEach(t => t.stop()); ear.audio.close(); ear = null;
+  clearInterval(ear.timer); clearInterval(ear.quick); ear.stream.getTracks().forEach(t => t.stop()); ear.audio.close(); ear = null;
   document.body.classList.remove('live');
   $('p').querySelector('.ring').style.opacity = '';
   for (const light of document.querySelectorAll('.pulse')) light.style.opacity = '';

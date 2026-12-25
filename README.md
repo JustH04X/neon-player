@@ -33,6 +33,10 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Full screen effects
+
+A neon edge, spectrum, rings off the cover on each drum hit and a random effect on a beat drop (confetti, fireworks, lightning, stars, light beams or shockwaves). Preview them in Settings, Look. Turn off in Settings, Look.
+
 ## Move and resize
 
 Settings, Move and resize. Boxes snap to a grid, screen edges and the middle (hold Alt to place freely). Press Done, Esc or double-click to finish.

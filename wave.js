@@ -5,12 +5,22 @@
 <label class="waveset"><span>Wave size</span><input type="range" id="wavesize" min="20" max="100" aria-label="How far the wave reaches"></label>`);
   card.insertAdjacentHTML('beforeend', '<small id="wavehears" class="waveset" role="status"></small>');
   const on = $('wave'), size = $('wavesize'), note = $('wavehears');
+  // see each drop effect without waiting for one
+  let turn = 0;
+  card.insertAdjacentHTML('beforeend', '<button type="button" class="btn" id="trydrop">Preview a beat drop</button>');
+  $('trydrop').onclick = () => {
+    if (!$('wave').checked) return say('Turn on Wavy outline to see it here.');
+    window.dropNext = DROP_KINDS[turn++ % DROP_KINDS.length];
+    window.waveDrop = performance.now();
+    say(`Beat drop: ${window.dropNext}`);
+    setTimeout(() => window.dropNext = '', 200);
+  };
   // one line each for the player and the small card in the corner
   const lines = ['p', 'toast'].map(id => {
     const canvas = make('canvas');
     canvas.id = id === 'p' ? 'wavefx' : 'wavecard'; canvas.className = 'wavefx'; canvas.setAttribute('aria-hidden', 'true'); canvas.hidden = true;
     document.body.append(canvas);
-    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), kick: 0, phase: 0, shown: 0, last: 0, drop: 0, seen: 0, sparks: [] };
+    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), kick: 0, phase: 0, shown: 0, last: 0, drop: 0, seen: 0, hitAt: 0, effect: null };
   });
   on.checked = localStorage.wave === 'on'; size.value = localStorage.wavesize ?? 55;
   const EDGE = 130;
@@ -52,12 +62,13 @@
     canvas.style.left = `${box.left - EDGE}px`; canvas.style.top = `${box.top - EDGE}px`;
     const playing = $('art').classList.contains('playing'), heard = playing && ear && window.waveLevels;
     // jumps on each drum hit and settles again; with no sound to go on it only sways, with no made-up beat
-    const kick = line.kick = Math.max(heard ? window.waveKick || 0 : 0, line.kick * .8);
+    const hit = window.waveHit, struck = heard && hit && hit.at > line.hitAt ? (line.hitAt = hit.at, hit.power) : 0;
+    const kick = line.kick = Math.max(struck, line.kick * .8 ** (passed / 30));
     // a beat drop sets everything off, then fades over a second and a half
-    const fresh = heard && window.waveDrop > line.seen;
+    const fresh = window.waveDrop > line.seen;
     if (fresh) line.seen = window.waveDrop;
     const drop = line.drop = fresh ? 1 : Math.max(0, line.drop - passed / 1500);
-    const t = line.phase += passed / 1000 * (playing ? .5 + kick * 5 + drop * 7 : .25);
+    const t = line.phase += passed / 1000 * (playing ? .15 + kick * 5 + drop * 7 : .1);
     const scale = +p.style.scale || 1, reach = size.value / 100 * (small ? 24 : 44), radius = Math.min(22 * scale, h / 2);
     // fewer ripples on the small card, so they stay the same size
     const ripples = small ? [6, 9, 3] : [11, 17, 5];
@@ -69,7 +80,7 @@
       // different parts of the line follow different pitches; whole waves so the ends meet
       const band = heard ? window.waveLevels[1 + Math.floor(Math.abs(((s * 6) % 2) - 1) * 30)] / 255 : .5;
       const wave = Math.sin(s * Math.PI * 2 * ripples[0] + t * 3.1) * .55 + Math.sin(s * Math.PI * 2 * ripples[1] - t * 4.3) * .3 + Math.sin(s * Math.PI * 2 * ripples[2] + t * 1.7) * .4;
-      let want = wave * reach * (playing ? .16 + kick * 1.15 + band * band * .25 + drop * 1.1 : .12) + kick * reach * .75 + drop * drop * reach * 1.1;
+      let want = wave * reach * (playing ? .06 + kick * (1.1 + band * .3) + drop * 1.1 : .06) + kick * reach * .75 + drop * drop * reach * 1.1;
       // mostly outwards, so it doesn't cross the buttons
       want = want > 0 ? want + 3 : Math.max(-4, want * .2 + 3);
       // out fast, back slower, so each hit reads as a punch
@@ -100,21 +111,11 @@
     layer(5.5, .85, 24, second);
     layer(3.6 + kick * 2 + drop * 3, 1, 14, first);
     c.strokeStyle = '#fff'; layer(1, .7, 3, '#fff');
-    // the drop: a shockwave ring racing outwards, and sparks thrown off the line
-    if (fresh) for (let n = 0; n < (small ? 25 : 70); n++) {
-      const [x, y, nx, ny] = around(Math.random(), w, h, radius), speed = 60 + Math.random() * 170;
-      line.sparks.push({ x, y, vx: nx * speed + (Math.random() - .5) * 50, vy: ny * speed + (Math.random() - .5) * 50, life: 1, colour: n % 3 ? (n % 2 ? first : second) : '#fff' });
-    }
-    if (drop > 0) {
-      const gone = 1 - drop, grow = gone * (small ? 45 : 100);
-      c.beginPath(); c.roundRect(-grow, -grow, w + grow * 2, h + grow * 2, radius + grow);
-      c.globalAlpha = drop * drop; c.strokeStyle = tube; c.lineWidth = 2 + drop * 7; c.shadowColor = second; c.shadowBlur = 30 * ratio; c.stroke();
-    }
-    line.sparks = line.sparks.filter(p => (p.life -= passed / 1100) > 0);
-    for (const p of line.sparks) {
-      p.x += p.vx * passed / 1000; p.y += p.vy * passed / 1000;
-      c.beginPath(); c.arc(p.x, p.y, 1 + p.life * 2, 0, Math.PI * 2);
-      c.globalAlpha = p.life; c.fillStyle = c.shadowColor = p.colour; c.shadowBlur = 12 * ratio; c.fill();
+    // the drop's show, thrown off round the box
+    if (fresh) line.effect = dropShow(line.seen, { c, box: { x: 0, y: 0, w, h }, far: small ? 60 : 105, size: small ? 2.5 : 3.5, amount: small ? .5 : 1, colours: ['#fff', first, second, '#ffd166'] });
+    if (line.effect) {
+      c.globalAlpha = 1; c.shadowBlur = 0;
+      if (!line.effect(passed)) line.effect = null;
     }
     // a bright spark leading the way while it swirls
     if (out < 1 && at.length) {
@@ -130,7 +131,7 @@
     const words = ear ? 'Following the drum hits.' : deaf ? 'Can’t hear this music, so it only sways. Set “Visualiser and wave hear” to All PC sound.'
       : $('art').classList.contains('playing') ? 'Not hearing the music yet, so it only sways.' : 'Play a song and it follows the beat.';
     if (note.textContent !== words) note.textContent = words;
-    if (active && !timer) timer = setInterval(draw, 30);
+    if (active && !timer) timer = setInterval(draw, 25);
     if (!active && timer) { clearInterval(timer); timer = null; for (const { canvas } of lines) canvas.hidden = true; }
   }
   on.onchange = () => { localStorage.wave = on.checked ? 'on' : 'off'; apply(); };

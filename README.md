@@ -33,6 +33,10 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Listen together
+
+Press “...” then Listen together and send the link. Your friend opens it in a browser and connects their Spotify (Premium); play, pause, skip and position stay in step, each on their own subscription. Only song names and timings are sent, through free public relays, locked with the room code. The web page lives in `docs` and needs GitHub Pages switched on.
+
 ## Dancing panda
 
 Sits by the player and dances to the drum hits, parties on a drop and naps when the music stops. It dresses and dances to suit the song (80s disco, rock, hip-hop, Latin, club, chill), and wears a Santa hat in December; to know the genre, the song title and artist are sent to Apple’s public song search. Pick an outfit yourself in Settings. Never blocks clicks. Settings, Look.

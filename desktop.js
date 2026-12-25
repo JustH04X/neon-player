@@ -46,7 +46,7 @@ addEventListener('mousemove', e => {
     const x = e.clientX - drag.dx, y = e.clientY - drag.dy;
     place(drag.id, ...(window.snapped ? snapped(drag.id, x, y, e.altKey) : [x, y]));
   }
-  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#tour .tcard,#editbar,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
+  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#tour .tcard,#editbar,#roompanel,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
   if (next !== through) desk.through(through = next);
 });
 $('lock').onclick = () => {

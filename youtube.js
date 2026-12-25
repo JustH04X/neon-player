@@ -188,6 +188,22 @@ $('q').onkeydown = async e => {
 };
 choose(tab);
 
+// Find a song by name on Apple Music, otherwise on YouTube Music
+async function matchByName(wanted) {
+  // the same version, give or take how each service writes "remastered" and "featuring"
+  const plain = s => tidy(String(s).replace(/\s*[-([]\s*(\d{4}\s*)?remaster(ed)?( \d{4})?[)\]]?/i, '').replace(/\s*[([](feat|ft|with)\b[^)\]]*[)\]]/i, ''));
+  const lead = plain(wanted.artist.split(/,| & /)[0]);
+  const exact = x => plain(x.title) === plain(wanted.title) && (plain(x.artist).includes(lead) || lead.includes(plain(x.artist)));
+  const q = `${wanted.title} ${wanted.artist.split(',')[0]}`;
+  const [apple, google] = await Promise.all([desk.music('search', q), desk.youtube(q)]);
+  const onApple = (apple.items || []).filter(x => !x.kind || x.kind === 'song'), onYouTube = google.items || [];
+  let found = onApple.find(exact), from = 'apple', close = false;
+  if (!found && (found = onYouTube.find(exact))) from = 'youtube';
+  if (!found) { close = true; found = onApple[0] || onYouTube[0]; from = onApple[0] ? 'apple' : 'youtube'; }
+  if (!found) return null;
+  return { song: found, from, close, play: () => from === 'apple' ? start({ songs: [found.id] }) : playList([found], 0) };
+}
+
 // A Spotify link: the same song on Apple Music, otherwise on YouTube Music
 async function openSpotify(url) {
   const mine = ++request;
@@ -197,19 +213,10 @@ async function openSpotify(url) {
   if (mine !== request) return;
   if (wanted.error) return status(wanted.error);
   status(`Looking for ${wanted.title} by ${wanted.artist}…`);
-  // the same version, give or take how each service writes "remastered" and "featuring"
-  const plain = s => tidy(String(s).replace(/\s*[-([]\s*(\d{4}\s*)?remaster(ed)?( \d{4})?[)\]]?/i, '').replace(/\s*[([](feat|ft|with)\b[^)\]]*[)\]]/i, ''));
-  const lead = plain(wanted.artist.split(/,| & /)[0]);
-  const exact = x => plain(x.title) === plain(wanted.title) && (plain(x.artist).includes(lead) || lead.includes(plain(x.artist)));
-  const q = `${wanted.title} ${wanted.artist.split(',')[0]}`;
-  const [apple, google] = await Promise.all([desk.music('search', q), desk.youtube(q)]);
+  const match = await matchByName(wanted);
   if (mine !== request) return;
-  const onApple = (apple.items || []).filter(x => !x.kind || x.kind === 'song'), onYouTube = google.items || [];
-  let found = onApple.find(exact), from = 'apple', close = false;
-  if (!found && (found = onYouTube.find(exact))) from = 'youtube';
-  if (!found) { close = true; found = onApple[0] || onYouTube[0]; from = onApple[0] ? 'apple' : 'youtube'; }
-  if (!found) return status(`Couldn’t find ${wanted.title} by ${wanted.artist} on either one.`);
-  const play = () => from === 'apple' ? start({ songs: [found.id] }) : playList([found], 0);
+  if (!match) return status(`Couldn’t find ${wanted.title} by ${wanted.artist} on either one.`);
+  const { song: found, from, close, play } = match;
   choose(from);
   status(`${close ? 'No exact match, so this is the closest' : 'From your Spotify link'} · ${from === 'apple' ? 'Apple Music' : 'YT Music'}`);
   tile(found, play, 'song');

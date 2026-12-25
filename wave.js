@@ -9,7 +9,7 @@
     const canvas = make('canvas');
     canvas.id = id === 'p' ? 'wavefx' : 'wavecard'; canvas.className = 'wavefx'; canvas.setAttribute('aria-hidden', 'true'); canvas.hidden = true;
     document.body.append(canvas);
-    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), beat: 0 };
+    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), beat: 0, shown: 0, last: 0 };
   });
   on.checked = localStorage.wave === 'on'; size.value = localStorage.wavesize ?? 55;
   const EDGE = 60;
@@ -33,7 +33,14 @@
   function drawLine(line) {
     const { id, canvas, c, push } = line, p = $(id), N = push.length, small = id === 'toast';
     const away = small ? !p.classList.contains('show') : p.classList.contains('off');
-    if (away || $('full')?.hidden === false || gaming) { canvas.hidden = true; return; }
+    const now = performance.now(), passed = Math.min(60, now - (line.last || now));
+    line.last = now;
+    if ($('full')?.hidden === false || gaming) { line.shown = 0; canvas.hidden = true; return; }
+    // how much of the line is out: it swirls in and out over most of a second
+    const step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : passed / 900;
+    line.shown = Math.max(0, Math.min(1, line.shown + (away ? -step : step)));
+    if (away && !line.shown) { canvas.hidden = true; return; }
+    const out = line.shown * line.shown * (3 - 2 * line.shown);
     const box = p.getBoundingClientRect(), w = box.width, h = box.height, ratio = devicePixelRatio || 1;
     const cw = Math.ceil(w + EDGE * 2), ch = Math.ceil(h + EDGE * 2);
     canvas.hidden = false;
@@ -51,7 +58,7 @@
     const ripples = small ? [6, 9, 3] : [11, 17, 5];
     c.setTransform(ratio, 0, 0, ratio, EDGE * ratio, EDGE * ratio);
     c.clearRect(-EDGE, -EDGE, cw, ch);
-    c.beginPath();
+    const at = [];
     for (let i = 0; i < N; i++) {
       const s = i / N;
       // different parts of the line follow different pitches; whole waves so the ends meet
@@ -61,10 +68,19 @@
       // mostly outwards, so it doesn't cross the buttons
       want = want > 0 ? want + 3 : Math.max(-4, want * .2 + 3);
       push[i] += (want - push[i]) * .45;
-      const [x, y, nx, ny] = around(s, w, h, radius);
-      c[i ? 'lineTo' : 'moveTo'](x + nx * push[i], y + ny * push[i]);
     }
-    c.closePath();
+    // the swirl: the line's front end runs round from the top middle, the tail following and flaring outwards
+    const total = 2 * (w - 2 * radius) + 2 * (h - 2 * radius) + 2 * Math.PI * radius;
+    const head = (w / 2 - radius) / total + (1 - out) * 1.25, count = Math.round(out * N);
+    for (let k = 0; k <= count; k++) {
+      const s = ((head - out + k / N) % 1 + 1) % 1;
+      const far = push[Math.floor(s * N) % N] + (1 - out) * (1 - k / Math.max(1, count)) * 20;
+      const [x, y, nx, ny] = around(s, w, h, radius);
+      at.push([x + nx * far, y + ny * far]);
+    }
+    c.beginPath();
+    at.forEach(([x, y], k) => c[k ? 'lineTo' : 'moveTo'](x, y));
+    if (out === 1) c.closePath();
     // neon: a two-colour tube with a wide soft glow and a white-hot middle
     const tube = c.createLinearGradient(0, 0, w, h), first = hue('--a'), second = hue('--b');
     tube.addColorStop(0, first); tube.addColorStop(.5, second); tube.addColorStop(1, first);
@@ -72,12 +88,17 @@
     c.lineJoin = c.lineCap = 'round';
     c.strokeStyle = tube;
     const layer = (width, alpha, blur, shade) => {
-      c.lineWidth = width; c.globalAlpha = Math.min(1, alpha); c.shadowColor = shade; c.shadowBlur = blur * bright * ratio; c.stroke();
+      c.lineWidth = width; c.globalAlpha = Math.min(1, alpha) * Math.min(1, out * 4); c.shadowColor = shade; c.shadowBlur = blur * bright * ratio; c.stroke();
     };
     layer(10 + beat * 4, .3, 34, first);
     layer(5.5, .85, 24, second);
     layer(3.6, 1, 14, first);
     c.strokeStyle = '#fff'; layer(1, .7, 3, '#fff');
+    // a bright spark leading the way while it swirls
+    if (out < 1 && at.length) {
+      c.beginPath(); c.arc(...at[at.length - 1], 2.5, 0, Math.PI * 2);
+      c.fillStyle = '#fff'; c.shadowColor = first; c.shadowBlur = 24 * ratio; c.globalAlpha = Math.min(1, out * 4); c.fill(); c.fill();
+    }
     c.globalAlpha = 1;
   }
   function apply() {

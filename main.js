@@ -464,6 +464,20 @@ ipcMain.on('fullscreen', (_, on) => {
   lift();
   covering = setInterval(lift, 500);
 });
+// What kind of song is this, and from when? Asked of Apple's public song search, so the panda can dress for it.
+ipcMain.handle('songinfo', async (_, what) => {
+  try {
+    const plain = x => String(x || '').toLowerCase().replace(/\(.*?\)|\[.*?\]| - topic$/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const title = plain(what?.title), artist = plain(String(what?.artist || '').split(/,|&| feat| x /i)[0]);
+    if (!title) return null;
+    const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=15&term=${encodeURIComponent(`${title} ${artist}`)}`, { signal: AbortSignal.timeout(6000) });
+    const same = ((await r.json()).results || []).filter(x => plain(x.trackName) === title && (plain(x.artistName).includes(artist) || artist.includes(plain(x.artistName))));
+    if (!same.length) return null;
+    // compilations and remasters carry later dates, so the earliest one is the song's own
+    const year = Math.min(...same.map(x => new Date(x.releaseDate).getFullYear()).filter(Boolean));
+    return { genre: same[0].primaryGenreName || '', year };
+  } catch (e) { return null; }
+});
 // The visualiser needs a "user gesture" to start listening, so it is started from here
 let hear = { mode: 'music', youtube: false };
 ipcMain.on('listen', (_, what) => { if (!alive()) return; hear = what; win.webContents.executeJavaScript('startListening()', true); });

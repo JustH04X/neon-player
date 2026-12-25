@@ -35,7 +35,7 @@ Settings, Look. The outline becomes a line that dances with the music and reache
 
 ## Dancing panda
 
-Sits by the player and dances to the drum hits, parties on a drop and naps when the music stops. Never blocks clicks. Settings, Look.
+Sits by the player and dances to the drum hits, parties on a drop and naps when the music stops. It dresses and dances to suit the song (80s disco, rock, hip-hop, Latin, club, chill), and wears a Santa hat in December; to know the genre, the song title and artist are sent to Apple’s public song search. Pick an outfit yourself in Settings. Never blocks clicks. Settings, Look.
 
 ## Full screen effects
 

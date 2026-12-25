@@ -233,7 +233,10 @@ for (const id of movable) {
   grip.onpointerdown = e => {
     e.stopPropagation(); e.preventDefault();
     const left = $(id).getBoundingClientRect().left;
-    const move = m => resize(id, (m.clientX - left) / $(id).offsetWidth);
+    const move = m => {
+      const s = (m.clientX - left) / $(id).offsetWidth;
+      resize(id, window.snappedSize ? snappedSize(id, s, m.altKey) : s);
+    };
     const done = () => {
       removeEventListener('pointermove', move); drag = null;
       localStorage['size-' + id] = sizes[id] || 1;

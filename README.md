@@ -33,6 +33,10 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Move and resize
+
+Settings, Move and resize. Boxes snap to a grid, screen edges and the middle (hold Alt to place freely). Press Done, Esc or double-click to finish.
+
 ## Handy things
 
 Scroll over the top of the player (or anywhere on the small one) for volume. **… → Share card** copies a picture of the current song, with a QR code that opens it. On **Up next**, drag a song to move it.

@@ -42,15 +42,17 @@ addEventListener('pointerup', () => {
 });
 // Clicks pass through to other apps unless the pointer is over the player
 addEventListener('mousemove', e => {
-  if (drag && !drag.sizing) place(drag.id, e.clientX - drag.dx, e.clientY - drag.dy);
-  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#tour .tcard,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
+  if (drag && !drag.sizing) {
+    const x = e.clientX - drag.dx, y = e.clientY - drag.dy;
+    place(drag.id, ...(window.snapped ? snapped(drag.id, x, y, e.altKey) : [x, y]));
+  }
+  const next = !grabbed && !drag && !e.target.closest('.p,#toast,#tour .tcard,#editbar,#full button,#full .fbar,#full .fnext,#full:has(#glass:not([hidden]))');
   if (next !== through) desk.through(through = next);
 });
 $('lock').onclick = () => {
   unlocked = !unlocked;
   document.body.classList.toggle('unlocked', unlocked);
-  $('lock').textContent = unlocked ? 'Lock' : 'Unlock';
-  clearTimeout(tt); $('toast').classList.toggle('show', unlocked);
+    clearTimeout(tt); $('toast').classList.toggle('show', unlocked);
 };
 $('toast').onclick = () => { if (!unlocked) show(true); };
 const setPlay = on => $('play').innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="${on ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M8 5v14l11-7z'}"/></svg>`;

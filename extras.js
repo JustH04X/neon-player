@@ -646,10 +646,12 @@ body.game .ring{filter:none!important}body.game .backdrop{display:none!important
 // Beat-following bars: listens to the PC's sound output, only while the visualiser is showing and music plays.
 // Nothing is recorded or saved. If listening isn't possible, the timed animation carries on.
 let ear = null, opening = false, deaf = false;
+// the visualiser and the wavy outline both need to hear the music, but only while it plays
+const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
 $('looks').insertAdjacentHTML('beforeend', '<label><span>Visualiser hears</span><select id="hears" class="btn"><option value="music">Music only</option><option value="pc">All PC sound</option></select></label>');
 $('hears').value = localStorage.hears || 'music';
 const listenNow = () => desk.listen({ mode: $('hears').value, youtube: onYT() });
-function listenAgain() { deaf = false; stopListening(); if (document.body.classList.contains('viz')) listenNow(); }
+function listenAgain() { deaf = false; stopListening(); if (wantsEar()) listenNow(); }
 $('hears').onchange = e => { localStorage.hears = e.target.value; listenAgain(); };
 let wasYT = onYT();
 setInterval(() => { if (onYT() !== wasYT) { wasYT = onYT(); listenAgain(); } }, 1000);
@@ -680,11 +682,12 @@ async function startListening() {
       // measured against the recent loudest, so it still pulses at low volume
       peak = Math.max(bass, peak * .995, .1);
       const beat = (bass / peak) ** 4;
+      window.waveLevels = levels; window.waveBeat = beat;
       $('p').querySelector('.ring').style.opacity = .35 + beat * .65;
       for (const light of document.querySelectorAll('.pulse')) light.style.opacity = .05 + beat * .95;
     };
     ear = { stream, audio, timer: setInterval(draw, 33) };
-    if (!document.body.classList.contains('viz')) stopListening();
+    if (!wantsEar()) stopListening();
   } catch (e) { console.log('visualiser', e.message); }
   opening = false;
 }
@@ -695,9 +698,9 @@ function stopListening() {
   $('p').querySelector('.ring').style.opacity = '';
   for (const light of document.querySelectorAll('.pulse')) light.style.opacity = '';
 }
-new MutationObserver(() => {
-  if (document.body.classList.contains('viz')) { if (!ear && !opening && !deaf) listenNow(); } else stopListening();
-}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+const tend = () => { if (wantsEar()) { if (!ear && !opening && !deaf) listenNow(); } else stopListening(); };
+new MutationObserver(tend).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(tend).observe($('art'), { attributes: true, attributeFilter: ['class'] });
 document.head.insertAdjacentHTML('beforeend', '<style>body.live #viz b{animation:none;transition:transform 60ms linear}</style>');
 
 // ---- Heart: keep the current song for later ----

@@ -29,6 +29,10 @@ Open the chart button on the bar (DJ, Stats and Journal live there) and pick **J
 
 The heart button adds the current song to **Hearted songs**, shown on Home and at the top of the Songs tab. Press it again to remove it (an Apple Music song stays in your Apple library).
 
+## Wavy outline
+
+Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
+
 ## Handy things
 
 Scroll over the top of the player (or anywhere on the small one) for volume. **… → Share card** copies a picture of the current song, with a QR code that opens it. On **Up next**, drag a song to move it.

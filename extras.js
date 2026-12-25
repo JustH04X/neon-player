@@ -648,7 +648,7 @@ body.game .ring{filter:none!important}body.game .backdrop{display:none!important
 let ear = null, opening = false, deaf = false;
 // the visualiser and the wavy outline both need to hear the music, but only while it plays
 const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
-$('looks').insertAdjacentHTML('beforeend', '<label><span>Visualiser hears</span><select id="hears" class="btn"><option value="music">Music only</option><option value="pc">All PC sound</option></select></label>');
+$('looks').insertAdjacentHTML('beforeend', '<label><span>Visualiser and wave hear</span><select id="hears" class="btn"><option value="music">Music only</option><option value="pc">All PC sound</option></select></label>');
 $('hears').value = localStorage.hears || 'music';
 const listenNow = () => desk.listen({ mode: $('hears').value, youtube: onYT() });
 function listenAgain() { deaf = false; stopListening(); if (wantsEar()) listenNow(); }
@@ -664,14 +664,19 @@ async function startListening() {
     if (!stream.getAudioTracks().length) throw new Error('no audio');
     const audio = new AudioContext(), analyser = audio.createAnalyser();
     analyser.fftSize = 256; analyser.smoothingTimeConstant = .6;
-    audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(analyser);
+    const source = audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+    source.connect(analyser);
+    // a second, unsmoothed ear for drum hits: what counts is a sudden rise in the low end, not how loud it is
+    const hits = audio.createAnalyser(); hits.fftSize = 1024; hits.smoothingTimeConstant = 0; source.connect(hits);
+    const low = new Float32Array(hits.frequencyBinCount);
+    let before = 0, biggest = 0, since = 0, lately = 0, earlier = 0, heardFor = 0, rest = 0;
     const levels = new Uint8Array(analyser.frequencyBinCount), bars = [...$('viz').children], small = [...$('tviz').children];
     document.body.classList.add('live');
     let quiet = 0, peak = .1;
     const draw = () => {
       analyser.getByteFrequencyData(levels);
       // Silence for 5 seconds while music plays means the sound can't be read (copy protection)
-      quiet = levels.some(v => v) || !+$('vol').value ? 0 : quiet + 1;
+      quiet = levels.some(v => v) || !+$('vol').value || !$('art').classList.contains('playing') ? 0 : quiet + 1;
       if (quiet > 150 && $('hears').value === 'music') {
         deaf = true; stopListening();
         return say('Can’t read this music’s audio. Try “All PC sound” in Settings.');
@@ -682,7 +687,17 @@ async function startListening() {
       // measured against the recent loudest, so it still pulses at low volume
       peak = Math.max(bass, peak * .995, .1);
       const beat = (bass / peak) ** 4;
-      window.waveLevels = levels; window.waveBeat = beat;
+      hits.getFloatFrequencyData(low);
+      let thump = 0;
+      for (let i = 1; i <= 3; i++) thump += 10 ** (low[i] / 20) || 0;   // about 45 to 140 Hz
+      const rise = Math.max(0, thump - before);
+      before = thump; biggest = Math.max(rise, biggest * .99); since++;
+      const hit = since > 5 && rise > biggest * .4 && rise > .002;
+      if (hit) since = 0;
+      // a drop: the low end suddenly much fuller than it has been over the last few seconds
+      heardFor++; rest--; lately += (thump - lately) * .05; earlier += (thump - earlier) * Math.max(.008, 1 / heardFor);
+      if (heardFor > 120 && rest < 0 && earlier > .004 && lately > earlier * 2 && lately > .03) { rest = 300; window.waveDrop = performance.now(); }
+      window.waveLevels = levels; window.waveKick = hit ? Math.min(1, .45 + rise / biggest * .55) : 0;
       $('p').querySelector('.ring').style.opacity = .35 + beat * .65;
       for (const light of document.querySelectorAll('.pulse')) light.style.opacity = .05 + beat * .95;
     };

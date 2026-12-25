@@ -8,7 +8,7 @@
   part('.top').before(canvas);
   const colour = make('i'); colour.hidden = true; document.body.append(colour);
   const hue = name => { colour.style.color = `var(${name}, #ff2fb9)`; return getComputedStyle(colour).color; };
-  let timer = null, last = 0, kick = 0, drop = 0, hitAt = 0, dropAt = 0, t = 0, rings = [], effect = null;
+  let timer = null, last = 0, kick = 0, drop = 0, hitAt = 0, dropAt = 0, t = 0, soft = 0, rings = [], effect = null;
   const bars = new Float32Array(48);
 
   function draw() {
@@ -47,8 +47,9 @@
       for (const x of [cx + i * step + 2, cx - (i + 1) * step + 2]) c.fillRect(x, h - tall, step - 4, tall);
     }
 
-    // a neon line round the screen that punches inwards
+    // a neon line round the screen that breathes with the music
     const inset = 16, across = w - inset * 2, down = h - inset * 2, total = 2 * (across + down);
+    soft += (kick - soft) * (1 - (kick > soft ? .6 : .9) ** (passed / 30));
     c.beginPath();
     for (let i = 0; i <= 700; i++) {
       let d = i / 700 * total, x, y, nx = 0, ny = 0;
@@ -59,13 +60,12 @@
       const s = i / 700 * Math.PI * 2;
       // flat at the corners, so the two sides don't tangle
       const corner = Math.min(1, Math.min(Math.abs(x - inset), Math.abs(w - inset - x)) / 60 + Math.min(Math.abs(y - inset), Math.abs(h - inset - y)) / 60);
-      const spike = x => { const v = Math.asin(Math.sin(x)) * 2 / Math.PI; return Math.sign(v) * Math.abs(v) ** 1.6 * 1.25; };
-      const wave = spike(s * 31 + t * 3.1) * .7 + spike(s * 53 - t * 4.3) * .4 + spike(s * 12 + t * 1.7) * .35;
-      const far = Math.max(-8, wave * k * (2 + kick * 48 + drop * 40) + kick * k * 26) * corner;
+      const wave = Math.sin(s * 9 + t * 1.3) * .6 + Math.sin(s * 14 - t * 1.7) * .3 + Math.sin(s * 4 + t * .8) * .4;
+      const far = Math.max(-8, wave * k * (7 + soft * 16 + drop * 18) + soft * k * 10) * corner;
       c[i ? 'lineTo' : 'moveTo'](x + nx * far, y + ny * far);
     }
-    c.lineJoin = 'miter'; c.miterLimit = 4;
-    for (const [width, alpha, shade] of [[18 + kick * 16 + drop * 20, .1, first], [8 + kick * 5, .28, second], [3.5, .9, first], [1.2, .8, '#fff']]) {
+    c.lineJoin = 'round';
+    for (const [width, alpha, shade] of [[26 + soft * 14 + drop * 20, .07, first], [12 + soft * 6, .16, second], [4, .7, first], [1.3, .5, '#fff']]) {
       c.lineWidth = width; c.globalAlpha = alpha; c.strokeStyle = shade; c.stroke();
     }
 

@@ -51,6 +51,7 @@ function openFull() {
   } document.body.classList.add('full');
   if (localStorage.blur !== 'off' && !document.body.classList.contains('game')) { grabbed = true; through = false; desk.grab(true); }
   else { through = true; desk.through(true); }
+  desk.fullscreen?.(true);
   const moodRow = part('.fmoods');
   moodRow.textContent = '';
   for (const m of moods.filter(m => m.seeds.length)) moodRow.append(button('', m.name, () => { dj?.mood === m ? stopDJ() : startMood(m); }));
@@ -59,6 +60,7 @@ function openFull() {
 function closeFull() {
   if (!fs) return;
   fs = null; document.body.classList.remove('full');
+  desk.fullscreen?.(false);
   if (still()) full.hidden = true;
   else {
     full.style.pointerEvents = 'none';

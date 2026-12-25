@@ -33,7 +33,13 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 Settings, Look. The outline becomes a line that dances with the music and reaches outside the player. Off in game mode.
 
+## Dancing panda
+
+Sits by the player and dances to the drum hits, parties on a drop and naps when the music stops. Never blocks clicks. Settings, Look.
+
 ## Full screen effects
+
+Full screen covers the Windows taskbar too.
 
 A neon edge, spectrum, rings off the cover on each drum hit and a random effect on a beat drop (confetti, fireworks, lightning, stars, light beams or shockwaves). Preview them in Settings, Look. Turn off in Settings, Look.
 

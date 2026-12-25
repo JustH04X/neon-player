@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('desk', {
   ytm: (cmd, arg) => ipcRenderer.invoke('ytm', cmd, arg),
   ytlink: id => ipcRenderer.invoke('ytlink', id),
   grab: on => ipcRenderer.send('grab', on),
+  fullscreen: on => ipcRenderer.send('fullscreen', on),
   lyrics: song => ipcRenderer.invoke('lyrics', song),
   updateRepo: () => ipcRenderer.invoke('update-repo'),
   updateCheck: repo => ipcRenderer.invoke('update-check', repo),

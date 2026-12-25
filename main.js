@@ -451,6 +451,19 @@ ipcMain.on('grab', (_, on) => {
     if (win.isFocused()) win.blur();
   }
 });
+// Full screen view covers the whole monitor, taskbar included. Windows likes to lift the taskbar back up, so keep putting ourselves on top.
+let covering = null;
+ipcMain.on('fullscreen', (_, on) => {
+  clearInterval(covering); covering = null;
+  if (!alive()) return;
+  if (!on) return win.setAlwaysOnTop(!docked, 'screen-saver');
+  const { bounds } = screen.getDisplayMatching(win.getBounds());
+  // Windows can trim a window to the space above the taskbar, so ask for the whole screen again
+  win.setResizable(true); win.setBounds(bounds); win.setResizable(false);
+  const lift = () => { if (alive()) { win.setAlwaysOnTop(true, 'screen-saver', 1); win.moveTop(); } };
+  lift();
+  covering = setInterval(lift, 500);
+});
 // The visualiser needs a "user gesture" to start listening, so it is started from here
 let hear = { mode: 'music', youtube: false };
 ipcMain.on('listen', (_, what) => { if (!alive()) return; hear = what; win.webContents.executeJavaScript('startListening()', true); });
@@ -558,7 +571,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/qr.js', '/share.js', '/handy.js', '/wave.js', '/move.js', '/fx.js', '/pet.js', '/drops.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : name.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

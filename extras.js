@@ -651,7 +651,7 @@ body.game .ring{filter:none!important}body.game .backdrop{display:none!important
 // Nothing is recorded or saved. If listening isn't possible, the timed animation carries on.
 let ear = null, opening = false, deaf = false;
 // the visualiser and the wavy outline both need to hear the music, but only while it plays
-const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('full') && localStorage.fx !== 'off' && $('art').classList.contains('playing')) || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
+const wantsEar = () => document.body.classList.contains('viz') || (document.body.classList.contains('petting') && $('art').classList.contains('playing')) || (document.body.classList.contains('full') && localStorage.fx !== 'off' && $('art').classList.contains('playing')) || (document.body.classList.contains('waving') && $('art').classList.contains('playing'));
 $('looks').insertAdjacentHTML('beforeend', '<label><span>Visualiser and wave hear</span><select id="hears" class="btn"><option value="music">Music only</option><option value="pc">All PC sound</option></select></label>');
 $('hears').value = localStorage.hears || 'music';
 const listenNow = () => desk.listen({ mode: $('hears').value, youtube: onYT() });

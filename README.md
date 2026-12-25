@@ -29,6 +29,14 @@ Open the chart button on the bar (DJ, Stats and Journal live there) and pick **J
 
 The heart button adds the current song to **Hearted songs**, shown on Home and at the top of the Songs tab. Press it again to remove it (an Apple Music song stays in your Apple library).
 
+## Handy things
+
+Scroll over the top of the player (or anywhere on the small one) for volume. **… → Share card** copies a picture of the current song. On **Up next**, drag a song to move it.
+
+## Show my song on Discord
+
+Settings, Player, Music. Friends see what you are listening to while it plays. Pausing clears it. The app needs a Discord application ID in `package.json` (`discordAppId`); an ID is public, never add a client secret or token.
+
 ## Lower music when others talk
 
 Settings, Player, Music. It reads how loud Discord or TeamSpeak is (nothing is recorded), with sliders for how much to lower and how easily it triggers. Their notification sounds can set it off too.

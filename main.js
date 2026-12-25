@@ -1,4 +1,4 @@
-const { Tray, Menu, shell, desktopCapturer, session, app, components, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
+const { clipboard, nativeImage, Tray, Menu, shell, desktopCapturer, session, app, components, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = 47831; // fixed, so saved positions survive restarts
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -228,6 +228,23 @@ async function page(cmd, arg) {
     const at_ = i => (x, n) => ({ ...map(x), index: i + n }), back = Math.max(0, from - 3);
     return { items: k.queue.items.slice(from, from + 30).map(at_(from)), before: k.queue.items.slice(back, Math.max(0, from - 1)).map(at_(back)) };
   }
+  if (cmd === 'reorder') {
+    // MusicKit can't move a song, so the stretch up to it is taken out and put back in the new order
+    const base = k.queue.position + 1, coming = k.queue.items.slice(base);
+    const from = coming[arg.from]?.id === arg.id ? arg.from : coming.findIndex(x => x.id === arg.id);
+    if (from < 0 || arg.to >= coming.length) return { error: 'The queue changed. Try again.' };
+    const last = Math.max(from, arg.to), ids = coming.slice(0, last + 1).map(x => x.id);
+    ids.splice(arg.to, 0, ...ids.splice(from, 1));
+    let removed = 0;
+    try {
+      for (let i = last; i >= 0; i--, removed++) await k.queue.remove(base + i);
+      await k.playNext({ songs: ids });
+    } catch (e) {
+      if (removed) await k.playNext({ songs: coming.slice(last + 1 - removed, last + 1).map(x => x.id) }).catch(() => {});
+      return { error: 'Apple Music wouldn’t move that song.' };
+    }
+    return {};
+  }
   if (cmd === 'jump') return void await k.changeToMediaAtIndex(arg);
   if (cmd === 'peek') {
     const n = k.nowPlayingItem, items = k.queue.items;
@@ -453,6 +470,27 @@ ipcMain.on('talk', (_, on) => {
   child.on('error', e => { console.log('voice', e.message); tell('!Couldn’t start the voice check on this PC.'); });
   child.on('exit', () => { if (meter !== child) return; console.log('voice', problem); tell('!The voice check stopped. Turn it off and on again.'); meter = null; });
 });
+// The share card: fetch the cover for it, and put the finished picture on the clipboard
+ipcMain.handle('cover', async (_, url) => {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || !/(^|\.)(mzstatic\.com|ytimg\.com|googleusercontent\.com|ggpht\.com)$/.test(u.hostname)) return '';
+    const r = await fetch(u), type = r.headers.get('content-type') || '';
+    return r.ok && type.startsWith('image/') ? `data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '';
+  } catch (e) { return ''; }
+});
+ipcMain.handle('copyimage', (_, data) => {
+  const picture = nativeImage.createFromDataURL(String(data));
+  if (picture.isEmpty()) return false;
+  clipboard.writeImage(picture);
+  return true;
+});
+let presence;
+ipcMain.on('presence', (_, what) => {
+  if (!alive()) return;
+  presence = presence || require('./presence')(require('./package.json').discordAppId || '', text => { if (alive()) win.webContents.send('presence', text); });
+  presence(what);
+});
 let signingIn;
 ipcMain.on('signin', async () => {
   if (!alive()) return;
@@ -472,7 +510,7 @@ ipcMain.on('through', (_, on) => { if (alive()) win.setIgnoreMouseEvents(on, { f
 // Stop listening before the windows go, and take the tray icon with us
 function leave() {
   stopMeter();
-  for (const channel of ['away', 'grab', 'listen', 'signin', 'talk', 'through', 'reload', 'quit', 'restart']) ipcMain.removeAllListeners(channel);
+  for (const channel of ['away', 'grab', 'listen', 'signin', 'talk', 'presence', 'through', 'reload', 'quit', 'restart']) ipcMain.removeAllListeners(channel);
   globalShortcut.unregisterAll();
   tray?.destroy();
   app.exit();
@@ -519,7 +557,7 @@ app.whenReady().then(async () => {
   apple.on('close', e => { e.preventDefault(); apple.hide(); win.setAlwaysOnTop(!docked, 'screen-saver'); });
   apple.loadURL('https://music.apple.com/');
   http.createServer((req, res) => {
-    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
+    const name = ['/desktop.js', '/ui.js', '/youtube.js', '/home.js', '/queue.js', '/extras.js', '/menu.js', '/dj.js', '/lyrics.js', '/full.js', '/settings.js', '/backdrop.js', '/bar.js', '/journal.js', '/hub.js', '/tour.js', '/talk.js', '/discord.js', '/share.js', '/handy.js', '/tour1.png', '/tour2.png', '/tour3.png', '/tour4.png', '/tour5.png', '/tour6.png'].includes(req.url) ? req.url.slice(1) : 'player.html';
     res.setHeader('Content-Type', name.endsWith('js') ? 'text/javascript' : name.endsWith('png') ? 'image/png' : 'text/html; charset=utf-8');
     fs.createReadStream(path.join(__dirname, name)).pipe(res);
   }).listen(PORT, '127.0.0.1', () => {

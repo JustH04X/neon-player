@@ -5,10 +5,13 @@ body{user-select:none}input,textarea{user-select:text}img{-webkit-user-drag:none
 #grid.sortable .c{cursor:grab;touch-action:none}#grid.sortable .c.lifted{opacity:.35}
 #grid.sortable .c.over{outline:2px dashed var(--b);outline-offset:-2px;border-radius:16px}</style>`);
 
-// ---- scroll over the player's top strip (or anywhere on the small player) ----
+// ---- scroll over the speaker or the volume slider ----
 let volTimer;
 $('p').addEventListener('wheel', e => {
-  if (!e.deltaY || !($('p').classList.contains('min') || e.target.closest('.bar,.seek'))) return;
+  // a few pixels of leeway, as the slider is thin
+  const from = $('vol').previousElementSibling.getBoundingClientRect(), to = $('vol').getBoundingClientRect();
+  const onVolume = e.clientX >= from.left - 8 && e.clientX <= to.right + 8 && e.clientY >= to.top - 10 && e.clientY <= to.bottom + 10;
+  if (!e.deltaY || !onVolume) return;
   e.preventDefault();
   const vol = $('vol');
   vol.value = Math.max(0, Math.min(100, +vol.value + (e.deltaY < 0 ? 5 : -5)));

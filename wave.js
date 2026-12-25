@@ -5,6 +5,10 @@
 <label class="waveset"><span>Wave size</span><input type="range" id="wavesize" min="20" max="100" aria-label="How far the wave reaches"></label>`);
   card.insertAdjacentHTML('beforeend', '<small id="wavehears" class="waveset" role="status"></small>');
   const on = $('wave'), size = $('wavesize'), note = $('wavehears');
+  card.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="thumpy"> Player bumps with the beat</label>');
+  const thumpy = $('thumpy');
+  thumpy.checked = localStorage.thumpy !== 'off';
+  thumpy.onchange = () => localStorage.thumpy = thumpy.checked ? 'on' : 'off';
   // see each drop effect without waiting for one
   let turn = 0;
   card.insertAdjacentHTML('beforeend', '<button type="button" class="btn" id="trydrop">Preview a beat drop</button>');
@@ -20,7 +24,7 @@
     const canvas = make('canvas');
     canvas.id = id === 'p' ? 'wavefx' : 'wavecard'; canvas.className = 'wavefx'; canvas.setAttribute('aria-hidden', 'true'); canvas.hidden = true;
     document.body.append(canvas);
-    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), kick: 0, phase: 0, shown: 0, last: 0, drop: 0, seen: 0, hitAt: 0, effect: null };
+    return { id, canvas, c: canvas.getContext('2d'), push: new Float32Array(id === 'p' ? 260 : 150), kick: 0, phase: 0, shown: 0, last: 0, drop: 0, seen: 0, hitAt: 0, effect: null, echoes: [] };
   });
   on.checked = localStorage.wave === 'on'; size.value = localStorage.wavesize ?? 55;
   const EDGE = 130;
@@ -40,20 +44,22 @@
   // the theme's own colours, worked out to something the canvas understands
   const probe = make('i'); probe.hidden = true; document.body.append(probe);
   const hue = name => { probe.style.color = `var(${name}, #ff2fb9)`; return getComputedStyle(probe).color; };
+  // pointed peaks rather than rounded ones
+  const spike = x => { const v = Math.asin(Math.sin(x)) * 2 / Math.PI; return Math.sign(v) * Math.abs(v) ** 1.6 * 1.25; };
   const draw = () => lines.forEach(drawLine);
   function drawLine(line) {
     const { id, canvas, c, push } = line, p = $(id), N = push.length, small = id === 'toast';
     const away = small ? !p.classList.contains('show') : p.classList.contains('off');
     const now = performance.now(), passed = Math.min(60, now - (line.last || now));
     line.last = now;
-    if ($('full')?.hidden === false || gaming) { line.shown = 0; canvas.hidden = true; return; }
+    if ($('full')?.hidden === false || gaming) { p.style.transform = ''; line.shown = 0; canvas.hidden = true; return; }
     // how much of the line is out: it swirls in and out over most of a second
     const step = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : passed / 900;
     line.shown = Math.max(0, Math.min(1, line.shown + (away ? -step : step)));
     if (away && !line.shown) { canvas.hidden = true; return; }
     const out = line.shown * line.shown * (3 - 2 * line.shown);
     const box = p.getBoundingClientRect(), w = box.width, h = box.height, ratio = devicePixelRatio || 1;
-    const cw = Math.ceil(w + EDGE * 2), ch = Math.ceil(h + EDGE * 2);
+    const cw = Math.ceil((w + EDGE * 2) / 64) * 64 + 64, ch = Math.ceil((h + EDGE * 2) / 64) * 64 + 64;
     canvas.hidden = false;
     if (canvas.width !== Math.round(cw * ratio) || canvas.height !== Math.round(ch * ratio)) {
       canvas.width = Math.round(cw * ratio); canvas.height = Math.round(ch * ratio);
@@ -63,15 +69,16 @@
     const playing = $('art').classList.contains('playing'), heard = playing && ear && window.waveLevels;
     // jumps on each drum hit and settles again; with no sound to go on it only sways, with no made-up beat
     const hit = window.waveHit, struck = heard && hit && hit.at > line.hitAt ? (line.hitAt = hit.at, hit.power) : 0;
-    const kick = line.kick = Math.max(struck, line.kick * .8 ** (passed / 30));
+    const kick = line.kick = Math.max(struck, line.kick * .74 ** (passed / 30));
+    if (struck > .55) line.echoes.push({ age: 0, power: struck });
     // a beat drop sets everything off, then fades over a second and a half
-    const fresh = window.waveDrop > line.seen;
+    const fresh = window.waveDrop > line.seen && now - window.waveDrop < 250;
     if (fresh) line.seen = window.waveDrop;
     const drop = line.drop = fresh ? 1 : Math.max(0, line.drop - passed / 1500);
     const t = line.phase += passed / 1000 * (playing ? .15 + kick * 5 + drop * 7 : .1);
-    const scale = +p.style.scale || 1, reach = size.value / 100 * (small ? 24 : 44), radius = Math.min(22 * scale, h / 2);
+    const scale = +p.style.scale || 1, reach = size.value / 100 * (small ? 30 : 56), radius = Math.min(22 * scale, h / 2);
     // fewer ripples on the small card, so they stay the same size
-    const ripples = small ? [6, 9, 3] : [11, 17, 5];
+    const ripples = small ? [8, 13, 3] : [15, 24, 6];
     c.setTransform(ratio, 0, 0, ratio, EDGE * ratio, EDGE * ratio);
     c.clearRect(-EDGE, -EDGE, cw, ch);
     const at = [];
@@ -79,19 +86,21 @@
       const s = i / N;
       // different parts of the line follow different pitches; whole waves so the ends meet
       const band = heard ? window.waveLevels[1 + Math.floor(Math.abs(((s * 6) % 2) - 1) * 30)] / 255 : .5;
-      const wave = Math.sin(s * Math.PI * 2 * ripples[0] + t * 3.1) * .55 + Math.sin(s * Math.PI * 2 * ripples[1] - t * 4.3) * .3 + Math.sin(s * Math.PI * 2 * ripples[2] + t * 1.7) * .4;
-      let want = wave * reach * (playing ? .06 + kick * (1.1 + band * .3) + drop * 1.1 : .06) + kick * reach * .75 + drop * drop * reach * 1.1;
+      const wave = spike(s * Math.PI * 2 * ripples[0] + t * 3.1) * .7 + spike(s * Math.PI * 2 * ripples[1] - t * 4.3) * .4 + spike(s * Math.PI * 2 * ripples[2] + t * 1.7) * .35;
+      let want = wave * reach * (playing ? .06 + kick * (.9 + band * .4) + drop * 1.2 : .06) + kick * reach * 1.15 + drop * drop * reach * 1.1;
       // mostly outwards, so it doesn't cross the buttons
-      want = want > 0 ? want + 3 : Math.max(-4, want * .2 + 3);
+      want = want > 0 ? Math.min(EDGE - 25, want + 5) : Math.max(-4, want * .2 + 5);
       // out fast, back slower, so each hit reads as a punch
-      push[i] += (want - push[i]) * (want > push[i] ? .85 : .25);
+      // (timed, so it moves the same however fast the screen redraws)
+      push[i] += (want - push[i]) * (1 - (want > push[i] ? .12 : .6) ** (passed / 30));
     }
     // the swirl: the line's front end runs round from the top middle, the tail following and flaring outwards
     const total = 2 * (w - 2 * radius) + 2 * (h - 2 * radius) + 2 * Math.PI * radius;
-    const head = (w / 2 - radius) / total + (1 - out) * 1.25, count = Math.round(out * N);
+    const head = (w / 2 - radius) / total + (1 - out) * 1.25, count = Math.max(1, Math.ceil(out * N));
     for (let k = 0; k <= count; k++) {
-      const s = ((head - out + k / N) % 1 + 1) % 1;
-      const far = push[Math.floor(s * N) % N] + (1 - out) * (1 - k / Math.max(1, count)) * 20;
+      // the last point sits exactly at the front, so the line grows smoothly and not in steps
+      const along = Math.min(out, k / N), s = ((head - out + along) % 1 + 1) % 1, i = Math.floor(s * N), mix = s * N - i;
+      const far = push[i % N] * (1 - mix) + push[(i + 1) % N] * mix + (1 - out) * (1 - k / count) * 20;
       const [x, y, nx, ny] = around(s, w, h, radius);
       at.push([x + nx * far, y + ny * far]);
     }
@@ -102,15 +111,39 @@
     const tube = c.createLinearGradient(0, 0, w, h), first = hue('--a'), second = hue('--b');
     tube.addColorStop(0, first); tube.addColorStop(.5, second); tube.addColorStop(1, first);
     const bright = .6 + ($('glow').value || 50) / 125 + kick * .8 + drop;
-    c.lineJoin = c.lineCap = 'round';
+    c.lineJoin = 'miter'; c.miterLimit = 4; c.lineCap = 'round';
     c.strokeStyle = tube;
-    const layer = (width, alpha, blur, shade) => {
-      c.lineWidth = width; c.globalAlpha = Math.min(1, alpha) * Math.min(1, out * 4); c.shadowColor = shade; c.shadowBlur = blur * bright * ratio; c.stroke();
-    };
-    layer(10 + kick * 10 + drop * 18, .3, 34, first);
-    layer(5.5, .85, 24, second);
-    layer(3.6 + kick * 2 + drop * 3, 1, 14, first);
-    c.strokeStyle = '#fff'; layer(1, .7, 3, '#fff');
+    c.shadowBlur = 0;
+    const layer = (width, alpha) => { c.lineWidth = width; c.globalAlpha = Math.min(1, alpha) * Math.min(1, out * 4); c.stroke(); };
+    const wide = 8 + kick * 8 + drop * 16;
+    c.lineJoin = 'round';   // soft glow, sharp tube
+    layer(wide + 18 * bright, .05 * bright);
+    layer(wide + 8 * bright, .09 * bright);
+    layer(wide, .2);
+    c.lineJoin = 'miter';
+    layer(4.2, .85);
+    layer(2.6 + kick * 1.6 + drop * 2.5, 1);
+    c.strokeStyle = '#fff'; layer(.9, .9);
+    // every hit sends a copy of the outline flying out, and a drop leaves ripples behind it, like water
+    if (fresh) for (let n = 1; n <= 5; n++) line.echoes.push({ age: -n * .3, power: 1.1 - n * .14, water: true });
+    line.echoes = line.echoes.filter(e => (e.age += passed / (e.water ? 950 : 330)) < 1);
+    for (const e of line.echoes) {
+      if (e.age < 0) continue;
+      const grow = 6 + (1 - (1 - e.age) ** (e.water ? 2 : 3)) * (e.water ? (small ? 70 : 115) : reach * 2.1);
+      c.beginPath();
+      if (e.water) {
+        // a wobbling ring that settles as it spreads
+        for (let i = 0; i <= 120; i++) {
+          const [x, y, nx, ny] = around(i / 120 % 1, w, h, radius), far = grow + Math.sin(i / 120 * Math.PI * 2 * (small ? 9 : 16) - e.age * 14) * 6 * (1 - e.age);
+          c[i ? 'lineTo' : 'moveTo'](x + nx * far, y + ny * far);
+        }
+      } else c.roundRect(-grow, -grow, w + grow * 2, h + grow * 2, radius + grow);
+      c.globalAlpha = Math.min(1, (1 - e.age) ** 1.5 * e.power * .8); c.strokeStyle = tube; c.lineWidth = 1 + (1 - e.age) * (e.water ? 3 : 5); c.stroke();
+      c.globalAlpha *= .25; c.lineWidth *= 3.5; c.stroke();
+    }
+    // and the box itself bumps, like a speaker
+    if (thumpy.checked && !unlocked) p.style.transform = kick > .03 ? `translate(${p.offsetWidth / 2 * -kick * .035}px,${p.offsetHeight / 2 * -kick * .035}px) scale(${1 + kick * .035})` : '';
+    else if (p.style.transform) p.style.transform = '';
     // the drop's show, thrown off round the box
     if (fresh) line.effect = dropShow(line.seen, { c, box: { x: 0, y: 0, w, h }, far: small ? 60 : 105, size: small ? 2.5 : 3.5, amount: small ? .5 : 1, colours: ['#fff', first, second, '#ffd166'] });
     if (line.effect) {
@@ -120,7 +153,8 @@
     // a bright spark leading the way while it swirls
     if (out < 1 && at.length) {
       c.beginPath(); c.arc(...at[at.length - 1], 2.5, 0, Math.PI * 2);
-      c.fillStyle = '#fff'; c.shadowColor = first; c.shadowBlur = 24 * ratio; c.globalAlpha = Math.min(1, out * 4); c.fill(); c.fill();
+      c.fillStyle = '#fff'; c.globalAlpha = Math.min(1, out * 4); c.fill();
+      c.beginPath(); c.arc(...at[at.length - 1], 7, 0, Math.PI * 2); c.fillStyle = first; c.globalAlpha *= .35; c.fill();
     }
     c.globalAlpha = 1;
   }
@@ -131,14 +165,19 @@
     const words = ear ? 'Following the drum hits.' : deaf ? 'Can’t hear this music, so it only sways. Set “Visualiser and wave hear” to All PC sound.'
       : $('art').classList.contains('playing') ? 'Not hearing the music yet, so it only sways.' : 'Play a song and it follows the beat.';
     if (note.textContent !== words) note.textContent = words;
-    if (active && !timer) timer = setInterval(draw, 25);
-    if (!active && timer) { clearInterval(timer); timer = null; for (const { canvas } of lines) canvas.hidden = true; }
+    if (active && !timer) {
+      let drawn = 0;
+      // in step with the screen, at no more than about 60 a second
+      const frame = now => { timer = requestAnimationFrame(frame); if (now - drawn > 14) { drawn = now; draw(); } };
+      timer = requestAnimationFrame(frame);
+    }
+    if (!active && timer) { cancelAnimationFrame(timer); timer = null; for (const { canvas, id } of lines) { canvas.hidden = true; $(id).style.transform = ''; } }
   }
   on.onchange = () => { localStorage.wave = on.checked ? 'on' : 'off'; apply(); };
   size.oninput = () => localStorage.wavesize = size.value;
   setInterval(apply, 1000);   // game mode can switch it off and on
   apply();
-  document.head.insertAdjacentHTML('beforeend', `<style>.wavefx{position:fixed;z-index:6;pointer-events:none;margin:0}.wavefx[hidden]{display:none}
+  document.head.insertAdjacentHTML('beforeend', `<style>.wavefx{position:fixed;z-index:0;pointer-events:none;margin:0}.wavefx[hidden]{display:none}
 body.waving #p>.ring,body.waving #toast>.ring{visibility:hidden}
 /* room for the waves so the screen edge doesn't cut them off */
 body.waving #toast:not([style*=top]){top:30px;left:calc(100% - 290px)}.waveset[hidden]{display:none!important}</style>`);

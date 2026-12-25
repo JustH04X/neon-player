@@ -669,25 +669,67 @@ async function startListening() {
     // a second, unsmoothed ear for drum hits: what counts is a sudden rise in the low end, not how loud it is
     const hits = audio.createAnalyser(); hits.fftSize = 2048; hits.smoothingTimeConstant = 0; source.connect(hits);
     const low = new Float32Array(hits.frequencyBinCount);
-    let biggest = 0, since = 0, lately = 0, earlier = 0, heardFor = 0, rest = 0;
-    const past = [0, 0, 0];
+    let biggest = 0, since = 0, lately = 0, top = 0, calm = 0, heardFor = 0, rest = 0, tune = '';
+    const past = [0, 0, 0], older = [new Float32Array(400), new Float32Array(400), new Float32Array(400)];
+    let punch = 0;
+    // once the hits keep a steady time, stay on it: a beat the ear misses still lands
+    const gaps = [];
+    let lastHit = 0, period = 0, guessed = 0, level = 0;
+    const land = (power, real) => {
+      const now = performance.now();
+      if (real) {
+        if (lastHit) {
+          let gap = now - lastHit;
+          while (gap > 750) gap /= 2;
+          if (gap > 290) { gaps.push(gap); if (gaps.length > 8) gaps.shift(); }
+          const middle = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+          period = gaps.length >= 5 && gaps.filter(g => Math.abs(g - middle) < middle * .08).length >= 5 ? middle : 0;
+        }
+        guessed = 0;
+      }
+      lastHit = now;
+      window.waveHit = { at: now, power };
+    };
     const listenForHits = () => {
       hits.getFloatFrequencyData(low);
-      // only the very bottom (about 47-95 Hz), where kick drums and 808s live and voices don't
+      // the bottom end (about 47-95 Hz): kick drums, 808s and low toms
       let thump = 0;
       for (let i = 2; i <= 4; i++) thump += 10 ** (low[i] / 20) || 0;
       const rise = Math.max(0, thump - past.shift());
       past.push(thump);
-      // remembered for a long while, so a quiet verse isn't mistaken for drums
-      biggest = Math.max(rise, biggest * .9995); since++;
-      // a hit is a sharp jump: large next to the last big ones, and most of what's there right now
-      if (since > 12 && rise > biggest * .35 && rise > thump * .4 && rise > .004) {
+      // snares, claps and hats are noise: much of the top end jumps at once, which a sung note doesn't
+      const was = older.shift();
+      let jumped = 0;
+      for (let i = 0; i < 300; i++) if (low[90 + i] > -85 && low[90 + i] - was[i] > 7) jumped++;
+      for (let i = 0; i < 300; i++) was[i] = low[90 + i] || -200;
+      older.push(was);
+      biggest = Math.max(rise, biggest * .998); punch = Math.max(jumped / 300, punch * .998); since++;
+      const kicked = rise > biggest * .2 && rise > thump * .25 && rise > .0035;
+      const snapped_ = jumped / 300 > Math.max(.38, punch * .6);
+      level += (thump - level) * .01;
+      if (since > 7 && (kicked || snapped_)) {
         since = 0;
-        window.waveHit = { at: performance.now(), power: Math.min(1, .45 + rise / biggest * .55) };
+        if (kicked) land(Math.min(1, .75 + rise / biggest * .25), true);
+        else window.waveHit = { at: performance.now(), power: .7 };
       }
-      // a drop: the low end suddenly much fuller than it has been over the last few seconds
-      heardFor++; rest--; lately += (thump - lately) * .023; earlier += (thump - earlier) * Math.max(.0036, 1 / heardFor);
-      if (heardFor > 260 && rest < 0 && earlier > .004 && lately > earlier * 2 && lately > .03) { rest = 660; window.waveDrop = performance.now(); }
+      // due now and nothing heard: play it anyway, a few times at most, while the bass is still there
+      if (period && guessed < 4 && performance.now() - lastHit > period + 45 && thump > level * .5) {
+        const late = lastHit + period;
+        guessed++; since = 0; land(.8, false); lastHit = late;
+      }
+      // a drop: the bass goes away for a couple of seconds or more, then slams back. Anything less doesn't count.
+      const name = $('name').textContent;
+      if (name !== tune) { tune = name; top = calm = heardFor = 0; period = 0; gaps.length = 0; }
+      heardFor++; rest--;
+      lately += (thump - lately) * .023;
+      top = Math.max(lately, top * .99985);
+      const silent = !levels.some(v => v);   // a pause or the gap between songs isn't a build-up
+      if (!silent && lately < top * .4) calm++;
+      else if (silent) calm = 0;
+      else if (lately > top * .7) {
+        if (calm > 160 && heardFor > 400 && rest < 0 && lately > .03) { rest = 1300; window.waveDrop = performance.now(); }
+        calm = 0;
+      }
     };
     const levels = new Uint8Array(analyser.frequencyBinCount), bars = [...$('viz').children], small = [...$('tviz').children];
     document.body.classList.add('live');

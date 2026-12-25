@@ -61,7 +61,7 @@
         b.vy += (which === 'confetti' ? far * 1.9 : 0) * s; b.vx *= .98; b.vy *= .985;
         b.x += b.vx * s; b.y += b.vy * s; b.turn += b.spin * s;
         c.globalAlpha = Math.min(1, fade * 2.5); c.fillStyle = b.shade;
-        if (which === 'stars') { c.shadowColor = b.shade; c.shadowBlur = 10; star(c, b.x, b.y, size * 2 * b.big * (.4 + fade), b.turn); }
+        if (which === 'stars') { star(c, b.x, b.y, size * 2 * b.big * (.4 + fade), b.turn); }
         else {
           c.save(); c.translate(b.x, b.y); c.rotate(b.turn); c.scale(1, Math.abs(Math.sin(b.turn * 1.7)) + .15);
           c.fillRect(-size * 1.4, -size * .8, size * 2.8, size * 1.6); c.restore();
@@ -98,7 +98,8 @@
         const grow = gone * far * 1.2;
         c.beginPath(); c.roundRect(box.x - grow, box.y - grow, box.w + grow * 2, box.h + grow * 2, 24 + grow);
         c.globalAlpha = (1 - gone) * .85; c.strokeStyle = colours[n % colours.length]; c.lineWidth = (1 - gone) * size * 2.4 + 1;
-        c.shadowColor = c.strokeStyle; c.shadowBlur = 24; c.stroke();
+        c.stroke();
+        c.globalAlpha *= .25; c.lineWidth *= 3.5; c.stroke();
       }
       c.restore();
       return true;

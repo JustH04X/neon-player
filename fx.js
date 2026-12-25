@@ -21,8 +21,8 @@
     const hit = window.waveHit, cover = part('.covers .p0');
     let fresh = 0, burst = false;
     if (levels && hit && hit.at > hitAt) { hitAt = hit.at; fresh = hit.power; }
-    if (window.waveDrop > dropAt) { dropAt = window.waveDrop; burst = true; drop = 1; }
-    kick = Math.max(fresh, kick * .8 ** (passed / 30));
+    if (window.waveDrop > dropAt && now - window.waveDrop < 250) { dropAt = window.waveDrop; burst = true; drop = 1; }
+    kick = Math.max(fresh, kick * .74 ** (passed / 30));
     drop = Math.max(0, drop - passed / 1800);
     t += passed / 1000 * (playing ? .15 + kick * 5 + drop * 6 : .1);
     const first = hue('--a'), second = hue('--b');
@@ -50,20 +50,21 @@
     // a neon line round the screen that punches inwards
     const inset = 16, across = w - inset * 2, down = h - inset * 2, total = 2 * (across + down);
     c.beginPath();
-    for (let i = 0; i <= 420; i++) {
-      let d = i / 420 * total, x, y, nx = 0, ny = 0;
+    for (let i = 0; i <= 700; i++) {
+      let d = i / 700 * total, x, y, nx = 0, ny = 0;
       if (d < across) { x = inset + d; y = inset; ny = 1; }
       else if ((d -= across) < down) { x = w - inset; y = inset + d; nx = -1; }
       else if ((d -= down) < across) { x = w - inset - d; y = h - inset; ny = -1; }
       else { x = inset; y = h - inset - (d - across); nx = 1; }
-      const s = i / 420 * Math.PI * 2;
+      const s = i / 700 * Math.PI * 2;
       // flat at the corners, so the two sides don't tangle
       const corner = Math.min(1, Math.min(Math.abs(x - inset), Math.abs(w - inset - x)) / 60 + Math.min(Math.abs(y - inset), Math.abs(h - inset - y)) / 60);
-      const wave = Math.sin(s * 23 + t * 3.1) * .55 + Math.sin(s * 37 - t * 4.3) * .3 + Math.sin(s * 9 + t * 1.7) * .4;
-      const far = Math.max(-8, wave * k * (2 + kick * 32 + drop * 30) + kick * k * 9) * corner;
+      const spike = x => { const v = Math.asin(Math.sin(x)) * 2 / Math.PI; return Math.sign(v) * Math.abs(v) ** 1.6 * 1.25; };
+      const wave = spike(s * 31 + t * 3.1) * .7 + spike(s * 53 - t * 4.3) * .4 + spike(s * 12 + t * 1.7) * .35;
+      const far = Math.max(-8, wave * k * (2 + kick * 48 + drop * 40) + kick * k * 26) * corner;
       c[i ? 'lineTo' : 'moveTo'](x + nx * far, y + ny * far);
     }
-    c.lineJoin = 'round';
+    c.lineJoin = 'miter'; c.miterLimit = 4;
     for (const [width, alpha, shade] of [[18 + kick * 16 + drop * 20, .1, first], [8 + kick * 5, .28, second], [3.5, .9, first], [1.2, .8, '#fff']]) {
       c.lineWidth = width; c.globalAlpha = alpha; c.strokeStyle = shade; c.stroke();
     }
@@ -79,20 +80,25 @@
     // the drop's show, bursting from around the cover
     c.globalCompositeOperation = 'source-over';
     const around_ = h * .085;
+    if (burst) for (let n = 1; n <= 5; n++) rings.push({ age: -n * .35, power: 2.6 - n * .2 });
     if (burst) effect = dropShow(dropAt, { c, box: { x: cx - around_, y: cy - around_, w: around_ * 2, h: around_ * 2 }, far: 430 * k, size: 6 * k, amount: 1.4, colours: ['#fff', first, second, '#ffd166'] });
     if (effect) { c.globalAlpha = 1; if (!effect(passed)) effect = null; }
     c.globalAlpha = 1;
     // the cover and the clock jump with it
-    if (cover) cover.style.scale = 1 + kick * .08 + drop * .14;
-    part('#fclock').style.scale = 1 + kick * .03 + drop * .08;
+    if (cover) cover.style.scale = 1 + kick * .17 + drop * .16;
+    part('#fclock').style.scale = 1 + kick * .07 + drop * .1;
     for (const other of part('.covers').children) if (other !== cover) other.style.scale = '';
   }
   function apply() {
     const active = !!fs && on.checked && !gaming && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.body.classList.toggle('fxing', active);
-    if (active && !timer) { last = 0; timer = setInterval(draw, 30); }
+    if (active && !timer) {
+      last = 0; let drawn = 0;
+      const frame = now => { timer = requestAnimationFrame(frame); if (now - drawn > 14) { drawn = now; draw(); } };
+      timer = requestAnimationFrame(frame);
+    }
     if (!active && timer) {
-      clearInterval(timer); timer = null; rings = []; effect = null; kick = drop = 0; c.clearRect(0, 0, canvas.width, canvas.height);
+      cancelAnimationFrame(timer); timer = null; rings = []; effect = null; kick = drop = 0; c.clearRect(0, 0, canvas.width, canvas.height);
       for (const el of [...part('.covers').children, part('#fclock')]) el.style.scale = '';
     }
   }

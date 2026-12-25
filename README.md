@@ -31,7 +31,7 @@ The heart button adds the current song to **Hearted songs**, shown on Home and a
 
 ## Handy things
 
-Scroll over the top of the player (or anywhere on the small one) for volume. **… → Share card** copies a picture of the current song. On **Up next**, drag a song to move it.
+Scroll over the top of the player (or anywhere on the small one) for volume. **… → Share card** copies a picture of the current song, with a QR code that opens it. On **Up next**, drag a song to move it.
 
 ## Show my song on Discord
 

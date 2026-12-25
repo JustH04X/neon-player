@@ -66,17 +66,16 @@
     const under = 225 + (title.lines.length - 1) * (title.size + 8) + 48;
     const by = fit(c, song.artist, width, [32]);
     c.font = '600 30px Figtree, sans-serif'; c.fillStyle = '#ffffffc4'; c.fillText(by.lines[0] + (by.lines[1] ? '…' : ''), tx, under); c.shadowBlur = 0;
-    // a little equaliser, different for every song
-    let seed = [...song.title + song.artist].reduce((n, ch) => (n * 31 + ch.codePointAt(0)) % 9973, 7);
-    c.fillStyle = edge;
-    for (let i = 0; i < 32; i++) { seed = (seed * 137 + 29) % 9973; const h = 10 + (seed % 52) * Math.sin((i + 2) / 35 * Math.PI); rounded(c, tx + i * 12, 440 - h, 7, h, 3.5); c.fill(); }
-    const done = song.length ? Math.min(1, song.at / song.length) : 0;
-    c.fillStyle = '#ffffff33'; rounded(c, tx, 466, width, 7, 4); c.fill();
-    c.fillStyle = edge; rounded(c, tx, 466, Math.max(7, width * done), 7, 4); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(tx + width * done, 469.5, 8, 0, 7); c.fill();
+    // scan to open this exact song
+    if (song.link) {
+      const squares = qrModules(song.link), side = 232, qx = tx, qy = 352, step = Math.floor((side - 22) / squares.length), pad = (side - step * squares.length) / 2;
+      c.fillStyle = '#fff'; rounded(c, qx, qy, side, side, 18); c.fill();
+      c.fillStyle = '#12081f';
+      squares.forEach((row, r) => row.forEach((dark, col) => { if (dark) c.fillRect(qx + pad + col * step, qy + pad + r * step, step, step); }));
+      c.fillStyle = '#fff'; c.font = '800 28px Figtree, sans-serif'; c.fillText('Scan to', qx + side + 24, qy + 110); c.fillText('listen', qx + side + 24, qy + 144);
+    }
     c.font = '600 19px Figtree, sans-serif'; c.fillStyle = '#ffffffa0';
-    c.fillText(song.now, tx, 502); c.textAlign = 'right'; c.fillText(song.dur, tx + width, 502);
-    c.fillText('Neon Player', W - 64, H - 58); c.textAlign = 'left'; c.fillText(song.source, x, H - 58);
+    c.textAlign = 'right'; c.fillText('Neon Player', W - 64, H - 58); c.textAlign = 'left'; c.fillText(song.source, x, H - 58);
     return canvas;
   }
   // if anything goes wrong, say what, and leave it up long enough to read or screenshot
@@ -87,21 +86,26 @@
       $('p').append(note); setTimeout(() => note.remove(), 20000);
     }
   }
+  // the song's own page, the same one "Copy link" gives
+  async function songLink(name) {
+    if (onYT()) return list[at]?.id ? `https://music.youtube.com/watch?v=${list[at].id}` : '';
+    const x = (await desk.music('now'))?.item;
+    if (!x || x.title !== name) return '';
+    return (await desk.music('ctx', { act: 'info', id: x.id, kind: 'song' }))?.url || '';
+  }
   async function makeCard() {
     const name = $('name').textContent;
     if (name === 'Nothing playing') return say('Play a song first.');
     say('Making your card…');
     const url = $('art').style.background.match(/url\("?([^")]+)/)?.[1] || '';
     const bigger = url.replace(/\/\d+x\d+(bb)?(?=\.\w+$)/, '/600x600bb');
-    const seconds = t => t.split(':').reduce((n, part) => n * 60 + +part, 0) || 0;
-    const song = { title: name, artist: $('by').textContent, now: $('now').textContent, dur: $('dur').textContent,
-      at: seconds($('now').textContent), length: seconds($('dur').textContent), source: onYT() ? 'YouTube Music' : 'Apple Music' };
+    const song = { title: name, artist: $('by').textContent, source: onYT() ? 'YouTube Music' : 'Apple Music', link: await songLink(name).catch(() => '') };
     // fetched by the app itself, so the picture is allowed onto the canvas
     const data = url.startsWith('data:') ? url : url && (await desk.cover?.(bigger) || await desk.cover?.(url));
     song.img = await load(data);
     const picture = (await draw(song)).toDataURL('image/png');
     if (!await desk.copyImage(picture)) throw new Error('Windows didn’t accept the picture on the clipboard');
-    say('Card copied. Paste it with Ctrl+V.');
+    say(song.link ? 'Card copied. Paste it with Ctrl+V.' : 'Card copied, but this song has no link for a QR code.');
     $('sharepeek')?.remove();
     const peek = new Image(); peek.id = 'sharepeek'; peek.src = picture; peek.alt = 'The card you copied';
     $('p').after(peek);

@@ -5,7 +5,7 @@
 <label class="waveset"><span>Wave size</span><input type="range" id="wavesize" min="20" max="100" aria-label="How far the wave reaches"></label>`);
   card.insertAdjacentHTML('beforeend', '<small id="wavehears" class="waveset" role="status"></small>');
   const on = $('wave'), size = $('wavesize'), note = $('wavehears');
-  card.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="thumpy"> Player bumps with the beat</label>');
+  card.insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="thumpy"> Small bump with the beat</label>');
   const thumpy = $('thumpy');
   thumpy.checked = localStorage.thumpy !== 'off';
   thumpy.onchange = () => localStorage.thumpy = thumpy.checked ? 'on' : 'off';
@@ -141,9 +141,10 @@
       c.globalAlpha = Math.min(1, (1 - e.age) ** 1.5 * e.power * .8); c.strokeStyle = tube; c.lineWidth = 1 + (1 - e.age) * (e.water ? 3 : 5); c.stroke();
       c.globalAlpha *= .25; c.lineWidth *= 3.5; c.stroke();
     }
-    // and the box itself bumps, like a speaker
-    if (thumpy.checked && !unlocked) p.style.transform = kick > .03 ? `translate(${p.offsetWidth / 2 * -kick * .035}px,${p.offsetHeight / 2 * -kick * .035}px) scale(${1 + kick * .035})` : '';
-    else if (p.style.transform) p.style.transform = '';
+    // the box gives a little nudge too, but holds still while you're pointing at it, so buttons stay put
+    const busy = unlocked || p.matches(':hover') || (!small && (over || inMenu()));
+    const nudge = thumpy.checked && !busy && kick > .15 ? kick * .008 : 0;
+    p.style.transform = nudge ? `translate(${p.offsetWidth / 2 * -nudge}px,${p.offsetHeight / 2 * -nudge}px) scale(${1 + nudge})` : '';
     // the drop's show, thrown off round the box
     if (fresh) line.effect = dropShow(line.seen, { c, box: { x: 0, y: 0, w, h }, far: small ? 60 : 105, size: small ? 2.5 : 3.5, amount: small ? .5 : 1, colours: ['#fff', first, second, '#ffd166'] });
     if (line.effect) {

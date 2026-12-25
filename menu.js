@@ -75,7 +75,9 @@ function songRows(x, place, playing) {
   }];
   const play = !playing && ['Play now', () => x.src === 'youtube' ? playList([x], 0) : start({ songs: [x.id] })];
   const queue = playing ? [] : [['Play next', () => enqueue(x, true)], ['Add to queue', () => enqueue(x, false)]];
-  if (x.src === 'youtube') return [play, ...queue, remove,
+  // only for the song that's on, since the card shows where it's up to
+  const card = playing && ['Share card', () => shareCard()];
+  if (x.src === 'youtube') return [card, play, ...queue, remove,
     ['Start radio', async () => {
       const r = await desk.ytradio(x.id);
       if (r.error || !r.items.length) return say(r.error || 'No radio for this song.');
@@ -83,7 +85,7 @@ function songRows(x, place, playing) {
     }],
     x.artist && ['More from this artist', () => { mini(false); choose('youtube'); $('q').value = x.artist; $('q').onkeydown({ key: 'Enter' }); }],
     pin, ['Copy link', () => copy(`https://music.youtube.com/watch?v=${x.id}`)]];
-  return [play, ...queue, remove,
+  return [card, play, ...queue, remove,
     ['Start station', () => run('station', x, 'song', 'Station started')],
     ['Add to playlist…', () => addToPlaylist(x, 'song'), true],
     ['Add to library', async () => { if (await run('library', x, 'song', 'Saved to your library')) refreshLibrary(); }],

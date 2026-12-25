@@ -1,4 +1,4 @@
-const { clipboard, nativeImage, Tray, Menu, shell, desktopCapturer, session, app, components, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
+const { clipboard, ClipboardItem, nativeImage, Tray, Menu, shell, desktopCapturer, session, app, components, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = 47831; // fixed, so saved positions survive restarts
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -479,10 +479,11 @@ ipcMain.handle('cover', async (_, url) => {
     return r.ok && type.startsWith('image/') ? `data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}` : '';
   } catch (e) { return ''; }
 });
-ipcMain.handle('copyimage', (_, data) => {
+ipcMain.handle('copyimage', async (_, data) => {
   const picture = nativeImage.createFromDataURL(String(data));
   if (picture.isEmpty()) return false;
-  clipboard.writeImage(picture);
+  // Electron 44 replaced writeImage with this
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(picture.toPNG())], { type: 'image/png' }) })]);
   return true;
 });
 let presence;

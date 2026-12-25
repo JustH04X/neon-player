@@ -79,7 +79,15 @@
     c.fillText('Neon Player', W - 64, H - 58); c.textAlign = 'left'; c.fillText(song.source, x, H - 58);
     return canvas;
   }
+  // if anything goes wrong, say what, and leave it up long enough to read or screenshot
   async function share() {
+    try { await makeCard(); } catch (e) {
+      $('sharefail')?.remove();
+      const note = make('div', '', `Share card failed: ${e.message || e}`); note.id = 'sharefail';
+      $('p').append(note); setTimeout(() => note.remove(), 20000);
+    }
+  }
+  async function makeCard() {
     const name = $('name').textContent;
     if (name === 'Nothing playing') return say('Play a song first.');
     say('Making your card…');
@@ -92,7 +100,7 @@
     const data = url.startsWith('data:') ? url : url && (await desk.cover?.(bigger) || await desk.cover?.(url));
     song.img = await load(data);
     const picture = (await draw(song)).toDataURL('image/png');
-    if (!await desk.copyImage?.(picture)) return say('Couldn’t copy the card.');
+    if (!await desk.copyImage(picture)) throw new Error('Windows didn’t accept the picture on the clipboard');
     say('Card copied. Paste it with Ctrl+V.');
     $('sharepeek')?.remove();
     const peek = new Image(); peek.id = 'sharepeek'; peek.src = picture; peek.alt = 'The card you copied';
@@ -102,10 +110,11 @@
     peek.style.top = `${box.bottom + 220 < innerHeight ? box.bottom + 12 : Math.max(8, box.top - 212)}px`;
     setTimeout(() => peek.remove(), 5000);
   }
+  window.shareCard = share;   // the cover's right-click menu uses it too
   const row = make('div', 'mi'), btn = make('button'); btn.type = 'button'; btn.id = 'sharebtn';
   btn.setAttribute('aria-label', 'Share card'); btn.innerHTML = svg('M12 15V4M8 8l4-4 4 4M5 13v7h14v-7');
   row.append(btn, make('span', '', 'Share card'));
   row.onclick = () => { shutMore(); share(); };
   moreMenu.append(row);
-  document.head.insertAdjacentHTML('beforeend', '<style>#sharepeek{position:fixed;z-index:25;width:380px;border-radius:14px;box-shadow:0 14px 40px #000b;pointer-events:none}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#sharefail{padding:8px 14px;font-size:12px;color:var(--b);user-select:text}#sharepeek{position:fixed;z-index:25;width:380px;border-radius:14px;box-shadow:0 14px 40px #000b;pointer-events:none}</style>');
 })();
